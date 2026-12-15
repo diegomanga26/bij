@@ -1,5 +1,5 @@
-import * as C from './core.js?v=8';
-import { DemoStore, nuevoId } from './store.js?v=8';
+import * as C from './core.js?v=9';
+import { DemoStore, nuevoId } from './store.js?v=9';
 
 const DEMO = /claude|localhost|127\.0\.0\.1|usercontent/.test(location.hostname) || new URLSearchParams(location.search).has('demo');
 let store = null, S = null;
@@ -724,7 +724,7 @@ async function iniciar() {
   if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|usercontent/.test(location.hostname)) navigator.serviceWorker.register('./sw.js').catch(() => {});
   if (DEMO) { store = new DemoStore(); return recargar(); }
   $('#modo').hidden = true;
-  try { S = await import('./supa.js?v=8'); }
+  try { S = await import('./supa.js?v=9'); }
   catch { vista.innerHTML = '<div class="card"><h3>Sin conexión</h3><p class="muted">No se pudo cargar la app. Revisa internet y vuelve a abrirla.</p></div>'; return; }
   let recuperando = location.hash.includes('type=recovery');
   S.alCambiarSesion((ev) => { if (ev === 'PASSWORD_RECOVERY') { recuperando = true; vAcceso('nueva'); } });

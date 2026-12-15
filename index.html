@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>BIJ</title>
 <meta name="claude:search" content="Agenda de un servicio de limpieza residencial para iPhone: clientes con día fijo cada cierta cantidad de semanas, semana de lunes a viernes, casas marcadas como hechas y dificultad en colores verde, naranja y rojo. Una app sencilla de citas y reservas, en español, con datos de prueba.">
 <meta name="theme-color" content="#22313F">
@@ -19,6 +19,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
+html{touch-action:manipulation}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:84px}
 h1,h2,h3{font-family:Nunito,"Inter Tight",Inter,sans-serif;font-weight:800;line-height:1.1;margin:0}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -42,7 +43,9 @@ nav.tabs button[aria-current=page]{color:var(--ink);box-shadow:inset 0 3px 0 var
 <header><h1 style="margin:-6px 0"><svg viewBox="0 0 92 44" width="92" height="44" role="img" aria-label="BIJ" style="display:block"><g transform="translate(-2.26 5.56) scale(0.4110)"><path d="M31.6 72H10V36L40 8L70 36V72H48.4" fill="none" stroke="#5FC4C4" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><circle cx="83" cy="25" r="7.5" fill="none" stroke="#FFFFFF" stroke-width="4.5"/><circle cx="97" cy="9" r="4.5" fill="none" stroke="#FFFFFF" stroke-width="4"/></g><path d="M48.69 32.50Q47.53 32.50 46.90 31.87Q46.27 31.25 46.27 30.09V13.91Q46.27 12.75 46.90 12.13Q47.53 11.50 48.69 11.50H55.90Q58.13 11.50 59.71 12.16Q61.29 12.81 62.11 14.03Q62.93 15.25 62.93 16.95Q62.93 18.83 61.85 20.14Q61.05 21.12 59.77 21.63Q61.35 22.07 62.30 23.12Q63.49 24.46 63.49 26.57Q63.49 29.37 61.55 30.94Q59.62 32.50 56.22 32.50ZM50.68 29.07H55.60Q57.38 29.07 58.22 28.37Q59.05 27.67 59.05 26.30Q59.05 24.93 58.22 24.25Q57.38 23.56 55.60 23.56H50.68ZM50.68 20.14H55.09Q56.82 20.14 57.65 19.48Q58.49 18.83 58.49 17.52Q58.49 16.24 57.65 15.58Q56.82 14.93 55.09 14.93H50.68Z M70.19 32.77Q69.06 32.77 68.47 32.14Q67.87 31.52 67.87 30.39V13.61Q67.87 12.48 68.47 11.86Q69.06 11.23 70.19 11.23Q71.30 11.23 71.89 11.86Q72.49 12.48 72.49 13.61V30.39Q72.49 31.52 71.91 32.14Q71.33 32.77 70.19 32.77Z M77.19 32.74Q76.18 32.77 75.61 32.20Q75.05 31.64 75.05 30.74Q75.05 30.06 75.45 29.54Q75.85 29.01 76.63 28.99L77.49 28.93Q78.68 28.84 79.28 28.24Q79.87 27.64 79.87 26.42V13.59Q79.87 12.45 80.47 11.84Q81.07 11.23 82.17 11.23Q83.30 11.23 83.90 11.84Q84.49 12.45 84.49 13.59V26.36Q84.49 28.33 83.79 29.69Q83.09 31.04 81.69 31.79Q80.29 32.53 78.24 32.68Z" fill="#FFFFFF"/></svg></h1><span id="seccion">Calendario</span><span class="demo" id="modo">Datos de prueba</span></header>
 <div id="carga" aria-hidden="true"><img src="logo-vertical-oscuro.svg" alt="" width="200"></div>
 <main id="vista" aria-live="polite"><p>Cargando…</p></main>
-<script>/* Pantalla de carga: se quita apenas la app pinta su primera vista. */
+<script>/* Sin zoom: el iPhone ignora user-scalable=no, así que se bloquea el gesto de pellizcar. */
+['gesturestart', 'gesturechange'].forEach((t) => document.addEventListener(t, (e) => e.preventDefault(), { passive: false }));
+/* Pantalla de carga: se quita apenas la app pinta su primera vista. */
 new MutationObserver((_, o) => { const c = document.getElementById('carga'); if (c) { c.classList.add('fuera'); setTimeout(() => c.remove(), 300); } o.disconnect(); }).observe(document.getElementById('vista'), { childList: true });</script>
 <nav class="tabs" aria-label="Secciones">
   <button data-tab="agenda" aria-current="page">Calendario</button>
@@ -184,6 +187,6 @@ dialog h2{font-size:22px;margin-bottom:6px}
 </style>
 <dialog id="hoja"></dialog>
 
-<script type="module" src="./app.js?v=8"></script>
+<script type="module" src="./app.js?v=9"></script>
 </body>
 </html>
