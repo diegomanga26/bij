@@ -1,5 +1,5 @@
-import * as C from './core.js?v=6';
-import { DemoStore, nuevoId } from './store.js?v=6';
+import * as C from './core.js?v=7';
+import { DemoStore, nuevoId } from './store.js?v=7';
 
 const DEMO = /claude|localhost|127\.0\.0\.1|usercontent/.test(location.hostname) || new URLSearchParams(location.search).has('demo');
 let store = null, S = null;
@@ -466,6 +466,33 @@ async function validarYGuardarHorario(hn, raiz, otros, ignorar) {
   return revisar(r, raiz);
 }
 
+/** Mascotas: un contador por tipo, sin límite práctico, y un resumen arriba. */
+function camposMascotas(v) {
+  const m = C.leerMascotas(v);
+  const fila = (k, lab) => `<div class="cont"><span>${lab}</span><button type="button" data-c="${k}" data-d="-1" aria-label="Quitar ${lab.toLowerCase()}">−</button><output data-o="${k}">${m[k]}</output><button type="button" data-c="${k}" data-d="1" aria-label="Agregar ${lab.toLowerCase()}">+</button><input type="hidden" name="m_${k}" value="${m[k]}"></div>`;
+  return `<fieldset class="mascotas"><legend>Mascotas en la casa</legend><p class="resumen" data-res></p>
+    ${fila('perros', 'Perros')}${fila('gatos', 'Gatos')}${fila('otras', 'Otras')}
+    <div data-otra ${m.otras ? '' : 'hidden'}><label for="f-m_otra">¿Qué animal?</label><input id="f-m_otra" name="m_otra" type="text" value="${esc(m.otra)}" placeholder="Ej.: conejo, pájaro, peces" autocomplete="off"></div></fieldset>`;
+}
+function enlazarMascotas(raiz) {
+  const res = $('[data-res]', raiz); if (!res) return;
+  const leer = () => ({ perros: $('[name=m_perros]', raiz).value, gatos: $('[name=m_gatos]', raiz).value, otras: $('[name=m_otras]', raiz).value, otra: $('[name=m_otra]', raiz).value });
+  const pintar = () => {
+    const m = leer();
+    $('[data-otra]', raiz).hidden = !Number(m.otras);
+    $$('[data-c][data-d="-1"]', raiz).forEach((b) => (b.disabled = !Number($(`[name=m_${b.dataset.c}]`, raiz).value)));
+    res.textContent = C.textoMascotas(C.guardarMascotas(m)) || 'Sin mascotas';
+  };
+  $$('[data-c]', raiz).forEach((b) => (b.onclick = () => {
+    const k = b.dataset.c, inp = $(`[name=m_${k}]`, raiz);
+    const v = Math.min(30, Math.max(0, Number(inp.value) + Number(b.dataset.d)));
+    inp.value = v; $(`[data-o=${k}]`, raiz).textContent = v; pintar();
+    if (k === 'otras' && v === 1 && Number(b.dataset.d) > 0) $('#f-m_otra', raiz).focus();
+  }));
+  $('#f-m_otra', raiz).oninput = pintar;
+  pintar();
+}
+
 function formCliente(c) {
   const n = !c; c = c || { idioma: 'fr', canal: 'sms', dificultad: 'mediana', activo: true };
   const t = (name, lab, type = 'text', extra = '') => `<label for="f-${name}">${lab}</label><input id="f-${name}" name="${name}" type="${type}" value="${esc(c[name] ?? '')}" ${extra}>`;
@@ -477,16 +504,17 @@ function formCliente(c) {
     <fieldset><legend>Le escribe por</legend>${opciones('canal', [['sms', 'Mensajes'], ['whatsapp', 'WhatsApp']], c.canal)}</fieldset>
     ${t('pisos', 'Pisos', 'number', 'min="1" step="1" inputmode="numeric"')}${t('precio', 'Precio por casa ($)', 'number', 'min="0" step="1" inputmode="decimal"')}
     ${t('acceso', 'Código o llave')}
-    ${(() => { const m = C.leerMascotas(c.mascotas), cant = [[0, 'No'], [1, '1'], [2, '2'], [3, '3+', '3 o más']]; return `<fieldset><legend>Perros</legend>${opciones('m_perros', cant, m.perros)}</fieldset><fieldset><legend>Gatos</legend>${opciones('m_gatos', cant, m.gatos)}</fieldset><label for="f-m_otra">Otra mascota <span class="muted">(opcional)</span></label><input id="f-m_otra" name="m_otra" type="text" value="${esc(m.otra)}" placeholder="Ej.: conejo, pájaro" autocomplete="off">`; })()}
+    ${camposMascotas(c.mascotas)}
     <label for="f-notas">Notas</label><textarea id="f-notas" name="notas" rows="3">${esc(c.notas || '')}</textarea>
     <div class="errores" hidden></div><button class="btn full" style="margin-top:16px">Guardar</button></form>`, (h) => {
     if (n) enlazarHorario(h); else enlazarOpciones(h);
+    enlazarMascotas(h);
     $('form', h).onsubmit = async (ev) => {
       ev.preventDefault();
       const f = ev.target;
       const nuevo = { ...c, id: c.id || nuevoId() };
       for (const k of ['nombre', 'telefono', 'direccion', 'idioma', 'canal', 'dificultad', 'pisos', 'precio', 'acceso', 'notas']) nuevo[k] = campo(f, k);
-      nuevo.mascotas = C.guardarMascotas({ perros: campo(f, 'm_perros'), gatos: campo(f, 'm_gatos'), otra: campo(f, 'm_otra') });
+      nuevo.mascotas = C.guardarMascotas({ perros: campo(f, 'm_perros'), gatos: campo(f, 'm_gatos'), otras: campo(f, 'm_otras'), otra: campo(f, 'm_otra') });
       if (!(await revisar(C.validarCliente(nuevo), h))) return;
       let hn = null;
       if (n) {
@@ -694,7 +722,7 @@ async function iniciar() {
   if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|usercontent/.test(location.hostname)) navigator.serviceWorker.register('./sw.js').catch(() => {});
   if (DEMO) { store = new DemoStore(); return recargar(); }
   $('#modo').hidden = true;
-  try { S = await import('./supa.js?v=6'); }
+  try { S = await import('./supa.js?v=7'); }
   catch { vista.innerHTML = '<div class="card"><h3>Sin conexión</h3><p class="muted">No se pudo cargar la app. Revisa internet y vuelve a abrirla.</p></div>'; return; }
   let recuperando = location.hash.includes('type=recovery');
   S.alCambiarSesion((ev) => { if (ev === 'PASSWORD_RECOVERY') { recuperando = true; vAcceso('nueva'); } });

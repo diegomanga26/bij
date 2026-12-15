@@ -295,22 +295,30 @@ export function enlaceMensaje(cliente, texto) {
 }
 
 /* ---------- Mascotas ---------- */
-/** Se guarda como texto JSON {perros, gatos, otra} en la misma columna. Un texto viejo escrito a mano pasa a "otra". */
+/** Se guarda como texto JSON {perros, gatos, otras, otra} en la misma columna. Un texto viejo escrito a mano pasa a "otra". */
+const cuenta = (n) => Math.min(30, Math.max(0, Math.floor(Number(n) || 0)));
 export function leerMascotas(v) {
-  const m = { perros: 0, gatos: 0, otra: '' };
+  const m = { perros: 0, gatos: 0, otras: 0, otra: '' };
   if (!v) return m;
   try {
     const o = typeof v === 'string' ? JSON.parse(v) : v;
-    if (o && typeof o === 'object') return { perros: Math.min(3, Math.max(0, Number(o.perros) || 0)), gatos: Math.min(3, Math.max(0, Number(o.gatos) || 0)), otra: String(o.otra || '').trim() };
+    if (o && typeof o === 'object') {
+      const otra = String(o.otra || '').trim();
+      return { perros: cuenta(o.perros), gatos: cuenta(o.gatos), otras: o.otras === undefined ? (otra ? 1 : 0) : cuenta(o.otras), otra };
+    }
   } catch { /* texto viejo */ }
-  return { ...m, otra: String(v).trim() };
+  return { ...m, otras: 1, otra: String(v).trim() };
 }
 export function guardarMascotas(m) {
   const x = leerMascotas(m);
-  return x.perros || x.gatos || x.otra ? JSON.stringify(x) : '';
+  if (!x.otras) x.otra = '';
+  return x.perros || x.gatos || x.otras ? JSON.stringify(x) : '';
 }
 export function textoMascotas(v) {
   const m = leerMascotas(v);
-  const n = (k, uno, varios) => (m[k] ? `${m[k] >= 3 ? '3 o más' : m[k]} ${m[k] === 1 ? uno : varios}` : '');
-  return [n('perros', 'perro', 'perros'), n('gatos', 'gato', 'gatos'), m.otra].filter(Boolean).join(' · ');
+  const p = [];
+  if (m.perros) p.push(`${m.perros} ${m.perros === 1 ? 'perro' : 'perros'}`);
+  if (m.gatos) p.push(`${m.gatos} ${m.gatos === 1 ? 'gato' : 'gatos'}`);
+  if (m.otras) p.push(m.otra ? `${m.otra} (${m.otras})` : `${m.otras} ${m.otras === 1 ? 'otra mascota' : 'otras mascotas'}`);
+  return p.join(' · ');
 }

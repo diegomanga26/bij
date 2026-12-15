@@ -107,6 +107,13 @@ a{color:var(--azul)}
 .casa .hora{font-size:22px;font-weight:700;font-family:"Inter Tight",Inter,sans-serif}
 .casa.cancelada{opacity:.55}
 .acciones{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:8px;margin-top:10px}
+.mascotas{margin-top:14px}
+.mascotas .resumen{margin:2px 0 8px;font-weight:600}
+.cont{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--line)}
+.cont span{flex:1;font-weight:600}
+.cont button{width:48px;height:44px;border:0;border-radius:10px;font-size:22px;font-weight:700;background:var(--bg);box-shadow:inset 0 0 0 1.5px var(--line);color:inherit}
+.cont button:disabled{opacity:.35}
+.cont output{min-width:2ch;text-align:center;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
 .opc{display:flex;gap:6px;flex-wrap:wrap}
 .opc button{border:0;border-radius:10px;min-height:44px;min-width:48px;padding:8px 12px;font-weight:600;background:var(--bg);box-shadow:inset 0 0 0 1.5px var(--line)}
 .opc button[aria-pressed=true]{background:var(--btn);color:var(--btnInk);box-shadow:none}
@@ -171,6 +178,6 @@ dialog h2{font-size:22px;margin-bottom:6px}
 </style>
 <dialog id="hoja"></dialog>
 
-<script type="module" src="./app.js?v=6"></script>
+<script type="module" src="./app.js?v=7"></script>
 </body>
 </html>
