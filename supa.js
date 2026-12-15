@@ -1,6 +1,6 @@
 // Almacenamiento real en Supabase, con la misma interfaz que DemoStore.
 import { createClient } from './vendor/supabase.js'; // @supabase/supabase-js 2.120.0, empaquetado
-import { SUPABASE_URL, SUPABASE_KEY, APP_URL } from './config.js?v=9';
+import { SUPABASE_URL, SUPABASE_KEY, APP_URL } from './config.js?v=10';
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, experimental: { passkey: true } } });
 
@@ -78,3 +78,11 @@ function marcarPasskey() { try { localStorage.setItem('bij-passkey', '1'); } cat
 export async function registrarPasskey() { ok(await sb.auth.registerPasskey()); marcarPasskey(); }
 export async function salir(todos = false) { await sb.auth.signOut({ scope: todos ? 'global' : 'local' }); }
 export const alCambiarSesion = (fn) => sb.auth.onAuthStateChange((ev, s) => fn(ev, s));
+
+/** Tiempo real: avisa cuando otra persona cambia algo. Devuelve una función para dejar de escuchar. */
+export function escucharCambios(alCambiar) {
+  const ch = sb.channel('bij-cambios');
+  for (const t of ['clientes', 'horarios', 'citas_estado', 'dias_libres']) ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, alCambiar);
+  ch.subscribe();
+  return () => sb.removeChannel(ch);
+}

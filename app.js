@@ -1,5 +1,5 @@
-import * as C from './core.js?v=9';
-import { DemoStore, nuevoId } from './store.js?v=9';
+import * as C from './core.js?v=10';
+import { DemoStore, nuevoId } from './store.js?v=10';
 
 const DEMO = /claude|localhost|127\.0\.0\.1|usercontent/.test(location.hostname) || new URLSearchParams(location.search).has('demo');
 let store = null, S = null;
@@ -42,6 +42,40 @@ async function recargar() {
     if (c) { D = c.D; st.sinRed = c.t; render(); marcarModo(); return; }
     vista.innerHTML = `<div class="card"><h3>No se pudieron cargar los datos</h3><p class="muted">${esc(e.message)}. Revisa la conexión a internet.</p><button class="btn full" id="reint">Reintentar</button></div>`; $('#reint').onclick = recargar; }
 }
+/** Burbujas del logo que suben desde un punto (al marcar hecha). */
+function burbujas(r, n = 7) {
+  if (!r || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  for (let i = 0; i < n; i++) {
+    const b = document.createElement('span'), t = 8 + Math.random() * 14;
+    b.className = 'burbuja-fx';
+    Object.assign(b.style, { width: `${t}px`, height: `${t}px`, left: `${r.left + r.width * (0.15 + Math.random() * 0.7) - t / 2}px`, top: `${r.top + r.height * (0.3 + Math.random() * 0.4) - t / 2}px`, animationDelay: `${Math.random() * 0.25}s` });
+    b.style.setProperty('--dx', `${Math.random() * 40 - 20}px`); b.style.setProperty('--dy', `${-(50 + Math.random() * 90)}px`);
+    document.body.append(b); setTimeout(() => b.remove(), 1400);
+  }
+}
+/** Jalar hacia abajo para recargar: el encabezado se estira y la casa se dibuja; al soltar suben las burbujas. */
+(() => {
+  const t = document.getElementById('tirar'); if (!t) return;
+  const UMBRAL = 70; let y0 = null, h = 0, ocupado = false;
+  const poner = (v) => { h = v; t.style.height = `${v}px`; t.style.setProperty('--p', Math.min(1, v / UMBRAL)); t.toggleAttribute('data-listo', v >= UMBRAL); };
+  document.addEventListener('touchstart', (e) => { if (ocupado || !store || hoja.open || window.scrollY > 0 || e.touches.length > 1) return; y0 = e.touches[0].clientY; t.classList.remove('suelta'); }, { passive: true });
+  document.addEventListener('touchmove', (e) => {
+    if (y0 === null) return;
+    const dy = e.touches[0].clientY - y0;
+    if (dy <= 0 || window.scrollY > 0) { if (h) poner(0); return; }
+    e.preventDefault(); poner(Math.min(110, dy * 0.5));
+  }, { passive: false });
+  document.addEventListener('touchend', async () => {
+    if (y0 === null) return; y0 = null; t.classList.add('suelta');
+    if (h < UMBRAL) { poner(0); return; }
+    ocupado = true; poner(UMBRAL); t.classList.add('cargando');
+    const ini = Date.now();
+    try { await recargar(); } finally {
+      await new Promise((r) => setTimeout(r, Math.max(0, 800 - (Date.now() - ini))));
+      t.classList.remove('cargando'); poner(0); ocupado = false;
+    }
+  });
+})();
 window.addEventListener('unhandledrejection', (e) => { aviso(!navigator.onLine || st.sinRed ? 'Sin conexión: el cambio no se guardó. Inténtalo cuando vuelva la señal.' : `No se pudo guardar: ${e.reason?.message || 'error de conexión'}. Intenta de nuevo.`); });
 window.addEventListener('online', () => { if (store) recargar(); });
 document.addEventListener('visibilitychange', () => { if (store && document.visibilityState === 'visible' && !hoja.open) recargar(); });
@@ -60,6 +94,16 @@ function abrir(html, enlazar) {
   hoja.scrollTop = 0;
 }
 function cerrar() { if (hoja.open) hoja.close(); }
+/* Tiempo real: si otra persona cambia algo, la agenda se actualiza sola. Si hay un formulario abierto, espera a que se cierre. */
+let pendienteVivo = false, tVivo = null, dejarVivo = null;
+function enVivo() {
+  if (DEMO || dejarVivo) return;
+  dejarVivo = S.escucharCambios(() => {
+    clearTimeout(tVivo);
+    tVivo = setTimeout(() => { if (hoja.open) pendienteVivo = true; else recargar(); }, 600);
+  });
+}
+hoja.addEventListener('close', () => { if (pendienteVivo) { pendienteVivo = false; recargar(); } });
 hoja.addEventListener('click', (e) => { if (e.target === hoja) cerrar(); });
 
 function preguntar(msg, si = 'Sí, continuar', no = 'Volver') {
@@ -256,15 +300,19 @@ function vDia() {
     enlazar: () => {
       enlazarNav((d) => { let n = C.sumarDias(f, d); if (C.diaSemana(n) === 0) n = C.sumarDias(n, d); return n; });
       $('#extra') && ($('#extra').onclick = () => formExtra(f));
-      $$('.casa').forEach((card) => $$('[data-a]', card).forEach((b) => (b.onclick = () => accion(b.dataset.a, citaPorId(card.dataset.id, card.dataset.f)))));
+      $$('.casa').forEach((card) => $$('[data-a]', card).forEach((b) => (b.onclick = () => accion(b.dataset.a, citaPorId(card.dataset.id, card.dataset.f), b))));
     },
   };
 }
 
-async function accion(a, c) {
+async function accion(a, c, boton) {
   if (!c) return;
   if (a === 'hecha') {
+    const r = boton?.getBoundingClientRect();
     await cambiarEstado(c, { estado: 'hecha', hechaEn: ahoraLocal() }); render();
+    burbujas(r);
+    const delDia = C.citasEnRango(D, c.fecha, c.fecha).filter((x) => x.estado !== 'cancelada');
+    if (delDia.length && delDia.every((x) => x.estado === 'hecha')) setTimeout(() => burbujas({ left: innerWidth * 0.15, top: innerHeight * 0.35, width: innerWidth * 0.7, height: innerHeight * 0.3 }, 18), 250);
     const S = C.semana(D, c.fecha);
     aviso(S.completa ? '¡Semana completa! Todas las casas están hechas.' : `Hecha. Van ${S.hechas} de ${S.total} esta semana.`);
   } else if (a === 'deshacer') {
@@ -719,12 +767,13 @@ async function entrarApp() {
   store = new S.SupabaseStore();
   $('nav.tabs').hidden = false;
   await recargar();
+  enVivo();
 }
 async function iniciar() {
   if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|usercontent/.test(location.hostname)) navigator.serviceWorker.register('./sw.js').catch(() => {});
   if (DEMO) { store = new DemoStore(); return recargar(); }
   $('#modo').hidden = true;
-  try { S = await import('./supa.js?v=9'); }
+  try { S = await import('./supa.js?v=10'); }
   catch { vista.innerHTML = '<div class="card"><h3>Sin conexión</h3><p class="muted">No se pudo cargar la app. Revisa internet y vuelve a abrirla.</p></div>'; return; }
   let recuperando = location.hash.includes('type=recovery');
   S.alCambiarSesion((ev) => { if (ev === 'PASSWORD_RECOVERY') { recuperando = true; vAcceso('nueva'); } });

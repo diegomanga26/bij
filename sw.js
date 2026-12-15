@@ -1,6 +1,6 @@
 // Guarda los archivos de la app para que abra sin señal.
 // Con internet siempre usa la versión más nueva; sin internet, la última guardada.
-const V = 'bij-v9';
+const V = 'bij-v10';
 const ARCHIVOS = ['./', './index.html', './app.js', './core.js', './store.js', './supa.js', './config.js',
   './vendor/supabase.js', './manifest.webmanifest', './icono-180.png', './icono-192.png'];
 
