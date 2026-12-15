@@ -1,6 +1,6 @@
 // Almacenamiento. Hoy: modo prueba (datos en este teléfono).
 // Después: SupabaseStore con la misma interfaz (load, guardar…, borrar…).
-import { lunesDe, sumarDias, hoyMontreal } from './core.js';
+import { lunesDe, sumarDias, hoyMontreal } from './core.js?v=4';
 
 const KEY = 'bij-demo-v1';
 export const nuevoId = () => (globalThis.crypto?.randomUUID?.() || `id-${Date.now()}-${Math.random().toString(36).slice(2)}`);

@@ -1,5 +1,5 @@
-import * as C from './core.js';
-import { DemoStore, nuevoId } from './store.js';
+import * as C from './core.js?v=4';
+import { DemoStore, nuevoId } from './store.js?v=4';
 
 const DEMO = /claude|localhost|127\.0\.0\.1|usercontent/.test(location.hostname) || new URLSearchParams(location.search).has('demo');
 let store = null, S = null;
@@ -582,7 +582,7 @@ async function seccionFaceID() {
   let lista = [];
   try { lista = await S.listarPasskeys(); } catch { caja.innerHTML = '<p class="muted">No se pudo revisar ahora (sin conexión).</p>'; return; }
   if (!lista.length) S.olvidarPasskeyLocal();
-  const aqui = S.usaPasskey();
+  const aqui = S.usaPasskey?.();
   caja.innerHTML = `${aqui ? '<p style="margin:4px 0 10px"><strong>✓ Activo en este teléfono.</strong> Entra con el botón de Face ID.</p>'
       : lista.length ? '<p class="muted">Tienes Face ID en otro dispositivo. Si en este teléfono ya entras con Face ID, no hace falta activarlo otra vez.</p><button class="btn sec full" id="regfaceid">Activar también en este teléfono</button>'
         : '<button class="btn full" id="regfaceid">Activar Face ID en este teléfono</button><p class="muted" style="margin-bottom:0">La contraseña sigue funcionando como respaldo.</p>'}
@@ -629,8 +629,8 @@ const ICONO_CARA = `<svg class="cara" viewBox="0 0 48 48" aria-hidden="true" fil
 function vAcceso(modo = 'entrar', msg = '') {
   $('nav.tabs').hidden = true; $('#seccion').textContent = '';
   const t = { entrar: 'Entrar', crear: 'Crear cuenta', recuperar: 'Recuperar contraseña', nueva: 'Nueva contraseña' }[modo];
-  const conCara = modo === 'entrar' && S.passkeyDisponible();
-  const ocultarForm = conCara && S.usaPasskey() && !msg;
+  const conCara = modo === 'entrar' && S.passkeyDisponible?.();
+  const ocultarForm = conCara && S.usaPasskey?.() && !msg;
   vista.innerHTML = `<div class="card" style="margin-top:24px"><h2 style="font-size:26px;margin-bottom:4px">${t}</h2>
     <p class="muted">${modo === 'crear' ? 'Usa el correo autorizado. Te llegará un correo para verificarlo.' : modo === 'recuperar' ? 'Te enviamos un enlace para crear una contraseña nueva.' : modo === 'nueva' ? 'Escribe tu contraseña nueva.' : 'Agenda de Multiservices BIJ.'}</p>
     ${msg ? `<p class="card" style="background:var(--bg)">${esc(msg)}</p>` : ''}
@@ -691,7 +691,7 @@ async function iniciar() {
   if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|usercontent/.test(location.hostname)) navigator.serviceWorker.register('./sw.js').catch(() => {});
   if (DEMO) { store = new DemoStore(); return recargar(); }
   $('#modo').hidden = true;
-  try { S = await import('./supa.js'); }
+  try { S = await import('./supa.js?v=4'); }
   catch { vista.innerHTML = '<div class="card"><h3>Sin conexión</h3><p class="muted">No se pudo cargar la app. Revisa internet y vuelve a abrirla.</p></div>'; return; }
   let recuperando = location.hash.includes('type=recovery');
   S.alCambiarSesion((ev) => { if (ev === 'PASSWORD_RECOVERY') { recuperando = true; vAcceso('nueva'); } });
