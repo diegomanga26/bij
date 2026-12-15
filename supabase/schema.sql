@@ -95,3 +95,12 @@ create policy su_dispositivo on dispositivos for all
 
 -- Al final, con los correos reales:
 -- insert into miembros (email, nombre) values ('correo-de-bertha@…', 'Bertha'), ('correo-de-diego@…', 'Diego');
+
+-- Tiempo real: la app se actualiza sola cuando otra persona cambia algo.
+do $$ declare t text; begin
+  foreach t in array array['clientes','horarios','citas_estado','dias_libres'] loop
+    if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
+      execute format('alter publication supabase_realtime add table public.%I', t);
+    end if;
+  end loop;
+end $$;
