@@ -31,19 +31,38 @@ export class SupabaseStore {
     ]);
     return { clientes: ok(c).map(deCliente), horarios: ok(h).map(deHorario), estados: ok(e).map(deEstado), diasLibres: ok(l).map((r) => ({ ...r, motivo: r.motivo || '' })) };
   }
-  async guardarCliente(c) { ok(await sb.from('clientes').upsert(aCliente(c))); }
+  /** Lanza un error con .conflicto si otra persona cambió la fila desde que se leyó. */
+  async _revisar(consulta, leido) {
+    const { data, error } = await consulta.maybeSingle();
+    if (error) throw new Error(error.message);
+    const ahora = data?.actualizado ? Date.parse(data.actualizado) : null;
+    const antes = leido ? Date.parse(leido) : null;
+    if (ahora !== antes) throw Object.assign(new Error('Otra persona cambió esto hace un momento'), { conflicto: true });
+  }
+  async guardarCliente(c, { forzar = false } = {}) {
+    if (!forzar && c.creado) await this._revisar(sb.from('clientes').select('actualizado').eq('id', c.id), c.actualizado);
+    ok(await sb.from('clientes').upsert(aCliente(c)));
+  }
   async guardarHorario(h) { ok(await sb.from('horarios').upsert(aHorario(h))); }
-  async guardarEstado(e) { ok(await sb.from('citas_estado').upsert(aEstado(e))); }
-  async borrarEstado(horarioId, fechaOriginal) { ok(await sb.from('citas_estado').delete().eq('horario_id', horarioId).eq('fecha_original', fechaOriginal)); }
+  async guardarEstado(e, { forzar = false } = {}) {
+    if (!forzar) await this._revisar(sb.from('citas_estado').select('actualizado').eq('horario_id', e.horarioId).eq('fecha_original', e.fechaOriginal), e.leido);
+    ok(await sb.from('citas_estado').upsert(aEstado(e)));
+  }
+  async borrarEstado(horarioId, fechaOriginal, { forzar = false, leido = null } = {}) {
+    if (!forzar) await this._revisar(sb.from('citas_estado').select('actualizado').eq('horario_id', horarioId).eq('fecha_original', fechaOriginal), leido);
+    ok(await sb.from('citas_estado').delete().eq('horario_id', horarioId).eq('fecha_original', fechaOriginal));
+  }
   async guardarDiaLibre(d) { ok(await sb.from('dias_libres').upsert({ id: d.id, desde: d.desde, hasta: d.hasta, motivo: d.motivo || '' })); }
   async borrarDiaLibre(id) { ok(await sb.from('dias_libres').delete().eq('id', id)); }
 }
 
 // ---------- sesión ----------
 export async function sesionActual() { return ok(await sb.auth.getSession()).session; }
+/** true / false; lanza error si no hay conexión. */
 export async function esMiembro() {
   const { data, error } = await sb.from('miembros').select('email').limit(1);
-  return !error && data.length > 0;
+  if (error) throw new Error(error.message);
+  return data.length > 0;
 }
 export async function entrar(email, password) { ok(await sb.auth.signInWithPassword({ email, password })); }
 export async function crearCuenta(email, password) { ok(await sb.auth.signUp({ email, password, options: { emailRedirectTo: APP_URL } })); }
@@ -52,5 +71,5 @@ export async function nuevaClave(password) { ok(await sb.auth.updateUser({ passw
 export const passkeyDisponible = () => typeof window !== 'undefined' && !!window.PublicKeyCredential;
 export async function entrarConPasskey() { ok(await sb.auth.signInWithPasskey()); }
 export async function registrarPasskey() { ok(await sb.auth.registerPasskey()); }
-export async function salir() { await sb.auth.signOut(); }
+export async function salir(todos = false) { await sb.auth.signOut({ scope: todos ? 'global' : 'local' }); }
 export const alCambiarSesion = (fn) => sb.auth.onAuthStateChange((ev, s) => fn(ev, s));

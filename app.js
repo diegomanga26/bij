@@ -25,11 +25,25 @@ const ahoraLocal = () => new Date().toLocaleString('sv-SE', { timeZone: 'America
 const cliente = (id) => D.clientes.find((c) => c.id === id);
 const fTel = (t) => (/^\+1\d{10}$/.test(t) ? `+1 ${t.slice(2, 5)} ${t.slice(5, 8)} ${t.slice(8)}` : t);
 const pluralCasas = (n) => `${n} ${n === 1 ? 'casa' : 'casas'}`;
-async function recargar() {
-  try { D = await store.load(); render(); }
-  catch (e) { vista.innerHTML = `<div class="card"><h3>No se pudieron cargar los datos</h3><p class="muted">${esc(e.message)}. Revisa la conexión a internet.</p><button class="btn full" id="reint">Reintentar</button></div>`; $('#reint').onclick = recargar; }
+const claveCopia = () => `bij-copia-${st.email || ''}`;
+function guardarCopia() { try { localStorage.setItem(claveCopia(), JSON.stringify({ t: ahoraLocal(), D })); } catch { /* sin espacio: se ignora */ } }
+function leerCopia() { try { return JSON.parse(localStorage.getItem(claveCopia()) || 'null'); } catch { return null; } }
+function borrarCopias() { try { Object.keys(localStorage).filter((k) => k.startsWith('bij-copia-')).forEach((k) => localStorage.removeItem(k)); } catch { /* nada */ } }
+function marcarModo() {
+  const m = $('#modo');
+  if (DEMO) { m.hidden = false; m.textContent = 'Datos de prueba'; }
+  else if (st.sinRed) { m.hidden = false; m.textContent = `Sin conexión · copia de las ${st.sinRed.slice(11, 16)}`; }
+  else m.hidden = true;
 }
-window.addEventListener('unhandledrejection', (e) => { aviso(`No se pudo guardar: ${e.reason?.message || 'error de conexión'}. Intenta de nuevo.`); });
+async function recargar() {
+  try { D = await store.load(); st.sinRed = null; if (!DEMO) guardarCopia(); render(); marcarModo(); }
+  catch (e) {
+    const c = !DEMO && leerCopia();
+    if (c) { D = c.D; st.sinRed = c.t; render(); marcarModo(); return; }
+    vista.innerHTML = `<div class="card"><h3>No se pudieron cargar los datos</h3><p class="muted">${esc(e.message)}. Revisa la conexión a internet.</p><button class="btn full" id="reint">Reintentar</button></div>`; $('#reint').onclick = recargar; }
+}
+window.addEventListener('unhandledrejection', (e) => { aviso(!navigator.onLine || st.sinRed ? 'Sin conexión: el cambio no se guardó. Inténtalo cuando vuelva la señal.' : `No se pudo guardar: ${e.reason?.message || 'error de conexión'}. Intenta de nuevo.`); });
+window.addEventListener('online', () => { if (store) recargar(); });
 document.addEventListener('visibilitychange', () => { if (store && document.visibilityState === 'visible' && !hoja.open) recargar(); });
 
 function aviso(msg) {
@@ -86,11 +100,23 @@ const select = (name, obj, sel) => `<select id="f-${name}" name="${name}">${Obje
 // ---------- estados ----------
 async function cambiarEstado(cita, cambios) {
   const prev = D.estados.find((e) => e.horarioId === cita.horarioId && e.fechaOriginal === cita.fechaOriginal) || {};
-  const e = { horarioId: cita.horarioId, fechaOriginal: cita.fechaOriginal, estado: 'pendiente', nuevaFecha: null, nuevaHora: null, hechaEn: null, ...prev, ...cambios, actualizado: ahoraLocal() };
+  const e = { horarioId: cita.horarioId, fechaOriginal: cita.fechaOriginal, estado: 'pendiente', nuevaFecha: null, nuevaHora: null, hechaEn: null, ...prev, ...cambios, leido: prev.actualizado ?? null, actualizado: ahoraLocal() };
   if (e.estado !== 'hecha') e.hechaEn = null;
-  if (e.estado === 'pendiente' && !e.nuevaFecha) await store.borrarEstado(e.horarioId, e.fechaOriginal);
-  else await store.guardarEstado(e);
+  const guardar = (forzar) => (e.estado === 'pendiente' && !e.nuevaFecha
+    ? store.borrarEstado(e.horarioId, e.fechaOriginal, { forzar, leido: e.leido })
+    : store.guardarEstado(e, { forzar }));
+  await conConflicto(() => guardar(false), () => guardar(true), `${cita.cliente.nombre} (${C.formatoDia(cita.fecha, 'es')})`);
   D = await store.load();
+}
+/** Guarda; si otra persona cambió lo mismo, pregunta si sobrescribir. Devuelve false si no se guardó. */
+async function conConflicto(guardar, forzar, que) {
+  try { await guardar(); return true; }
+  catch (err) {
+    if (!err.conflicto) throw err;
+    if (await preguntar(`Otra persona acaba de cambiar ${que}. ¿Guardar tu cambio encima del suyo?`, 'Guardar mi cambio', 'Ver lo nuevo')) { await forzar(); return true; }
+    aviso('No se guardó tu cambio. Esto es lo más reciente.');
+    return false;
+  }
 }
 const citaPorId = (id, f) => C.citasEnRango(D, C.sumarDias(f, -70), C.sumarDias(f, 70)).find((c) => c.id === id);
 
@@ -387,7 +413,9 @@ function vFicha() {
   $('#editar').onclick = () => formCliente(c);
   $('#archivar').onclick = async () => {
     if (c.activo && !(await preguntar(`¿Archivar a ${c.nombre}? Sus próximas casas salen del calendario. Su historial se guarda y se puede reactivar.`, 'Archivar'))) return;
-    await store.guardarCliente({ ...c, activo: !c.activo }); await recargar(); aviso(c.activo ? 'Cliente archivado.' : 'Cliente reactivado.');
+    const nc = { ...c, activo: !c.activo };
+    const ok = await conConflicto(() => store.guardarCliente(nc), () => store.guardarCliente(nc, { forzar: true }), `los datos de ${c.nombre}`);
+    await recargar(); if (ok) aviso(c.activo ? 'Cliente archivado.' : 'Cliente reactivado.');
   };
   $('#addh') && ($('#addh').onclick = () => formHorario(c));
   $$('[data-cambiar]').forEach((b) => (b.onclick = () => formHorario(c, D.horarios.find((h) => h.id === b.dataset.cambiar))));
@@ -459,9 +487,9 @@ function formCliente(c) {
       nuevo.telefono = C.normalizarTelefono(nuevo.telefono);
       nuevo.pisos = nuevo.pisos ? Number(nuevo.pisos) : '';
       nuevo.precio = nuevo.precio ? Number(nuevo.precio) : '';
-      await store.guardarCliente(nuevo);
-      if (hn) await store.guardarHorario(hn);
-      cerrar(); st.tab = 'ficha'; st.clienteId = nuevo.id; await recargar(); aviso('Cliente guardado.');
+      const ok = await conConflicto(() => store.guardarCliente(nuevo), () => store.guardarCliente(nuevo, { forzar: true }), `los datos de ${nuevo.nombre}`);
+      if (ok && hn) await store.guardarHorario(hn);
+      cerrar(); st.tab = 'ficha'; st.clienteId = nuevo.id; await recargar(); if (ok) aviso('Cliente guardado.');
     };
   });
 }
@@ -512,7 +540,11 @@ function vAjustes() {
   ${DEMO ? `<div class="card"><h3 style="font-size:18px">Datos</h3><p class="muted">Modo de prueba: los clientes son ficticios y se guardan solo en este teléfono.</p>
     <button class="btn peligro full" id="reset">Volver a los datos de prueba</button></div>` : `<div class="card"><h3 style="font-size:18px">Cuenta</h3><p class="muted">Sesión iniciada como ${esc(st.email || '')}.</p>
     ${S?.passkeyDisponible() ? '<button class="btn full" id="regfaceid" style="margin-bottom:8px">Activar Face ID en este teléfono</button><p class="muted" style="margin-top:0">La contraseña sigue funcionando como respaldo.</p>' : ''}
-    <button class="btn sec full" id="salir">Cerrar sesión</button></div>`}`;
+    <button class="btn sec full" id="salir">Cerrar sesión</button>
+    <button class="btn peligro full" id="salirtodo" style="margin-top:8px">Cerrar sesión en todos los dispositivos</button>
+    <p class="muted" style="margin-bottom:0">Útil si se pierde un teléfono: cierra tu sesión en todos lados. Para quitarle el acceso a otra persona, Diego la saca de la lista de miembros en Supabase.</p></div>
+  <div class="card"><h3 style="font-size:18px">Respaldo</h3><p class="muted">Descarga una copia de todos los datos a este teléfono.</p>
+    <div class="btns"><button class="btn sec" id="resjson">Copia completa</button><button class="btn sec" id="rescsv">Clientes (Excel)</button></div></div>`}`;
   $('#addl').onclick = formDiaLibre;
   $$('[data-ver]').forEach((b) => (b.onclick = () => { st.tab = 'agenda'; irA('dia', b.dataset.ver); }));
   $$('[data-borrar]').forEach((b) => (b.onclick = async () => { if (await preguntar('¿Quitar estos días libres?', 'Quitar')) { await store.borrarDiaLibre(b.dataset.borrar); await recargar(); } }));
@@ -520,8 +552,22 @@ function vAjustes() {
     try { await S.registrarPasskey(); aviso('Face ID activado. La próxima vez toca “Entrar con Face ID”.'); }
     catch (e) { aviso(/abort|cancel|not allowed/i.test(e.message) ? 'Se canceló la activación.' : `No se pudo activar: ${e.message}`); }
   });
-  $('#salir') && ($('#salir').onclick = async () => { if (await preguntar('¿Cerrar sesión en este teléfono?', 'Cerrar sesión')) { await S.salir(); location.reload(); } });
+  $('#salir') && ($('#salir').onclick = async () => { if (await preguntar('¿Cerrar sesión en este teléfono?', 'Cerrar sesión')) { borrarCopias(); await S.salir(); location.reload(); } });
+  $('#salirtodo') && ($('#salirtodo').onclick = async () => { if (await preguntar('Se cerrará tu sesión en todos los teléfonos y navegadores, incluido este.', 'Cerrar en todos')) { borrarCopias(); await S.salir(true); location.reload(); } });
+  $('#resjson') && ($('#resjson').onclick = () => descargar(`bij-respaldo-${hoy()}.json`, JSON.stringify(D, null, 2), 'application/json'));
+  $('#rescsv') && ($('#rescsv').onclick = () => {
+    const cols = ['nombre', 'telefono', 'direccion', 'acceso', 'mascotas', 'precio', 'idioma', 'canal', 'dificultad', 'tamano', 'pisos', 'activo', 'notas'];
+    const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    descargar(`bij-clientes-${hoy()}.csv`, '\ufeff' + [cols.join(','), ...D.clientes.map((c) => cols.map((k) => q(c[k])).join(','))].join('\n'), 'text/csv');
+  });
   $('#reset') && ($('#reset').onclick = async () => { if (await preguntar('Se borran todos los cambios y vuelven los clientes de prueba.', 'Borrar y reiniciar')) { await store.reiniciar(); st.ref = hoy(); await recargar(); aviso('Datos de prueba restablecidos.'); } });
+}
+
+function descargar(nombre, texto, tipo) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([texto], { type: tipo })); a.download = nombre;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  aviso('Respaldo descargado.');
 }
 
 function formDiaLibre() {
@@ -583,9 +629,12 @@ async function entrarApp() {
   const s = await S.sesionActual();
   if (!s) return vAcceso();
   st.email = s.user.email;
-  if (!(await S.esMiembro())) {
+  let miembro;
+  try { miembro = await S.esMiembro(); }
+  catch { if (leerCopia()) miembro = true; else { vista.innerHTML = '<div class="card" style="margin-top:24px"><h3>Sin conexión</h3><p class="muted">Conéctate a internet para entrar la primera vez.</p><button class="btn full" id="reint2">Reintentar</button></div>'; $('#reint2').onclick = entrarApp; return; } }
+  if (!miembro) {
     vista.innerHTML = `<div class="card" style="margin-top:24px"><h2>Sin acceso</h2><p class="muted">La cuenta ${esc(st.email)} no está autorizada para ver la agenda. Pídele a Diego que la agregue.</p><button class="btn sec full" id="salir2">Cerrar sesión</button></div>`;
-    $('#salir2').onclick = async () => { await S.salir(); location.reload(); };
+    $('#salir2').onclick = async () => { borrarCopias(); await S.salir(); location.reload(); };
     return;
   }
   store = new S.SupabaseStore();
@@ -593,6 +642,7 @@ async function entrarApp() {
   await recargar();
 }
 async function iniciar() {
+  if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|usercontent/.test(location.hostname)) navigator.serviceWorker.register('./sw.js').catch(() => {});
   if (DEMO) { store = new DemoStore(); return recargar(); }
   $('#modo').hidden = true;
   try { S = await import('./supa.js'); }
