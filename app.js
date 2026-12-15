@@ -1,5 +1,5 @@
-import * as C from './core.js?v=11';
-import { DemoStore, nuevoId } from './store.js?v=11';
+import * as C from './core.js?v=12';
+import { DemoStore, nuevoId } from './store.js?v=12';
 
 const DEMO = /claude|localhost|127\.0\.0\.1|usercontent/.test(location.hostname) || new URLSearchParams(location.search).has('demo');
 let store = null, S = null;
@@ -82,7 +82,7 @@ document.addEventListener('visibilitychange', () => { if (store && document.visi
 
 function aviso(msg) {
   let t = $('#toast');
-  if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); Object.assign(t.style, { position: 'fixed', left: '50%', bottom: 'calc(96px + env(safe-area-inset-bottom))', transform: 'translateX(-50%)', background: '#22313F', color: '#fff', padding: '10px 16px', borderRadius: '12px', zIndex: 50, maxWidth: '90vw', textAlign: 'center' }); document.body.append(t); }
+  if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); Object.assign(t.style, { position: 'fixed', left: '50%', bottom: 'calc(100px + env(safe-area-inset-bottom))', transform: 'translateX(-50%)', background: '#22313F', color: '#fff', padding: '10px 16px', borderRadius: '12px', zIndex: 50, maxWidth: '90vw', textAlign: 'center' }); document.body.append(t); }
   t.textContent = msg; t.hidden = false; clearTimeout(t._t); t._t = setTimeout(() => (t.hidden = true), 3200);
 }
 
@@ -773,7 +773,7 @@ async function iniciar() {
   if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|usercontent/.test(location.hostname)) navigator.serviceWorker.register('./sw.js').catch(() => {});
   if (DEMO) { store = new DemoStore(); return recargar(); }
   $('#modo').hidden = true;
-  try { S = await import('./supa.js?v=11'); }
+  try { S = await import('./supa.js?v=12'); }
   catch { vista.innerHTML = '<div class="card"><h3>Sin conexión</h3><p class="muted">No se pudo cargar la app. Revisa internet y vuelve a abrirla.</p></div>'; return; }
   let recuperando = location.hash.includes('type=recovery');
   S.alCambiarSesion((ev) => { if (ev === 'PASSWORD_RECOVERY') { recuperando = true; vAcceso('nueva'); } });
