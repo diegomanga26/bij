@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>BIJ</title>
 <meta name="claude:search" content="Agenda de un servicio de limpieza residencial para iPhone: clientes con día fijo cada cierta cantidad de semanas, semana de lunes a viernes, casas marcadas como hechas y dificultad en colores verde, naranja y rojo. Una app sencilla de citas y reservas, en español, con datos de prueba.">
 <meta name="theme-color" content="#22313F">
@@ -21,7 +21,7 @@
 [hidden]{display:none!important}
 html{touch-action:manipulation;overscroll-behavior-y:none;background:var(--pizarra)}
 body{min-height:100dvh}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:84px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 h1,h2,h3{font-family:Nunito,"Inter Tight",Inter,sans-serif;font-weight:800;line-height:1.1;margin:0}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -37,7 +37,7 @@ header h1{font-size:26px;letter-spacing:.5px}
 #carga.fuera{opacity:0}
 header .demo{margin-left:auto;font-size:13px;background:#e8251a;color:#fff;border-radius:99px;padding:3px 10px}
 main{max-width:720px;margin:0 auto;padding:12px}
-nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:6;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:6;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding:0 env(safe-area-inset-right) max(10px, env(safe-area-inset-bottom)) env(safe-area-inset-left)}
 nav.tabs button{position:relative;text-align:center;background:none;border:0;padding:14px 4px;font-weight:600;color:var(--soft);min-height:56px}
 nav.tabs button[aria-current=page]{color:var(--ink)}
 nav.tabs button[aria-current=page]::before{content:"";position:absolute;top:0;left:50%;width:44px;height:3px;border-radius:0 0 3px 3px;background:var(--azul);transform:translateX(-50%)}
@@ -206,6 +206,6 @@ dialog h2{font-size:22px;margin-bottom:6px}
 </style>
 <dialog id="hoja"></dialog>
 
-<script type="module" src="./app.js?v=10"></script>
+<script type="module" src="./app.js?v=11"></script>
 </body>
 </html>
