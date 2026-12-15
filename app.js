@@ -511,10 +511,15 @@ function vAjustes() {
   <div class="card"><h3 style="font-size:18px">Recordatorios</h3><p class="muted">Llegan en la fase 2: avisos a las 8 a. m. y 8 p. m., y el resumen al terminar la semana.</p></div>
   ${DEMO ? `<div class="card"><h3 style="font-size:18px">Datos</h3><p class="muted">Modo de prueba: los clientes son ficticios y se guardan solo en este teléfono.</p>
     <button class="btn peligro full" id="reset">Volver a los datos de prueba</button></div>` : `<div class="card"><h3 style="font-size:18px">Cuenta</h3><p class="muted">Sesión iniciada como ${esc(st.email || '')}.</p>
+    ${S?.passkeyDisponible() ? '<button class="btn full" id="regfaceid" style="margin-bottom:8px">Activar Face ID en este teléfono</button><p class="muted" style="margin-top:0">La contraseña sigue funcionando como respaldo.</p>' : ''}
     <button class="btn sec full" id="salir">Cerrar sesión</button></div>`}`;
   $('#addl').onclick = formDiaLibre;
   $$('[data-ver]').forEach((b) => (b.onclick = () => { st.tab = 'agenda'; irA('dia', b.dataset.ver); }));
   $$('[data-borrar]').forEach((b) => (b.onclick = async () => { if (await preguntar('¿Quitar estos días libres?', 'Quitar')) { await store.borrarDiaLibre(b.dataset.borrar); await recargar(); } }));
+  $('#regfaceid') && ($('#regfaceid').onclick = async () => {
+    try { await S.registrarPasskey(); aviso('Face ID activado. La próxima vez toca “Entrar con Face ID”.'); }
+    catch (e) { aviso(/abort|cancel|not allowed/i.test(e.message) ? 'Se canceló la activación.' : `No se pudo activar: ${e.message}`); }
+  });
   $('#salir') && ($('#salir').onclick = async () => { if (await preguntar('¿Cerrar sesión en este teléfono?', 'Cerrar sesión')) { await S.salir(); location.reload(); } });
   $('#reset') && ($('#reset').onclick = async () => { if (await preguntar('Se borran todos los cambios y vuelven los clientes de prueba.', 'Borrar y reiniciar')) { await store.reiniciar(); st.ref = hoy(); await recargar(); aviso('Datos de prueba restablecidos.'); } });
 }
@@ -547,8 +552,13 @@ function vAcceso(modo = 'entrar', msg = '') {
     <form novalidate>${modo !== 'nueva' ? '<label for="a-e">Correo</label><input id="a-e" name="email" type="email" autocomplete="email" inputmode="email" required>' : ''}
     ${modo !== 'recuperar' ? `<label for="a-p">Contraseña</label><input id="a-p" name="password" type="password" autocomplete="${modo === 'entrar' ? 'current-password' : 'new-password'}" minlength="8" required>` : ''}
     <div class="errores" hidden></div><button class="btn full" style="margin-top:16px">${modo === 'recuperar' ? 'Enviar enlace' : t}</button></form>
+    ${modo === 'entrar' && S.passkeyDisponible() ? '<button class="btn sec full" id="faceid" style="margin-top:10px">Entrar con Face ID</button>' : ''}
     ${modo === 'entrar' ? '<div class="btns" style="margin-top:10px"><button class="btn sec" data-m="crear">Crear cuenta</button><button class="btn sec" data-m="recuperar">Olvidé mi contraseña</button></div>' : modo !== 'nueva' ? '<button class="btn sec full" style="margin-top:10px" data-m="entrar">Volver</button>' : ''}</div>`;
   $$('[data-m]').forEach((b) => (b.onclick = () => vAcceso(b.dataset.m)));
+  $('#faceid') && ($('#faceid').onclick = async () => {
+    try { await S.entrarConPasskey(); await entrarApp(); }
+    catch (e) { await revisar({ errores: [/abort|cancel|not allowed/i.test(e.message) ? 'Se canceló Face ID. Puedes intentarlo de nuevo o entrar con tu contraseña.' : `No se pudo entrar con Face ID: ${e.message}. Usa tu contraseña.`], avisos: [] }, vista); }
+  });
   $('form').onsubmit = async (ev) => {
     ev.preventDefault();
     const email = campo(ev.target, 'email'), pass = ev.target.elements.password?.value || '';

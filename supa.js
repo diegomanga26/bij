@@ -2,7 +2,7 @@
 import { createClient } from './vendor/supabase.js'; // @supabase/supabase-js 2.120.0, empaquetado
 import { SUPABASE_URL, SUPABASE_KEY, APP_URL } from './config.js';
 
-export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, experimental: { passkey: true } } });
 
 const vacioANull = (v) => (v === '' || v === undefined ? null : v);
 const hora5 = (h) => (h ? String(h).slice(0, 5) : h);
@@ -49,5 +49,8 @@ export async function entrar(email, password) { ok(await sb.auth.signInWithPassw
 export async function crearCuenta(email, password) { ok(await sb.auth.signUp({ email, password, options: { emailRedirectTo: APP_URL } })); }
 export async function recuperar(email) { ok(await sb.auth.resetPasswordForEmail(email, { redirectTo: APP_URL })); }
 export async function nuevaClave(password) { ok(await sb.auth.updateUser({ password })); }
+export const passkeyDisponible = () => typeof window !== 'undefined' && !!window.PublicKeyCredential;
+export async function entrarConPasskey() { ok(await sb.auth.signInWithPasskey()); }
+export async function registrarPasskey() { ok(await sb.auth.registerPasskey()); }
 export async function salir() { await sb.auth.signOut(); }
 export const alCambiarSesion = (fn) => sb.auth.onAuthStateChange((ev, s) => fn(ev, s));
