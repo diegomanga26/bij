@@ -553,19 +553,17 @@ function vAjustes() {
   <div class="card"><h3 style="font-size:18px">Recordatorios</h3><p class="muted">Llegan en la fase 2: avisos a las 8 a. m. y 8 p. m., y el resumen al terminar la semana.</p></div>
   ${DEMO ? `<div class="card"><h3 style="font-size:18px">Datos</h3><p class="muted">Modo de prueba: los clientes son ficticios y se guardan solo en este teléfono.</p>
     <button class="btn peligro full" id="reset">Volver a los datos de prueba</button></div>` : `<div class="card"><h3 style="font-size:18px">Cuenta</h3><p class="muted">Sesión iniciada como ${esc(st.email || '')}.</p>
-    ${S?.passkeyDisponible() ? '<button class="btn full" id="regfaceid" style="margin-bottom:8px">Activar Face ID en este teléfono</button><p class="muted" style="margin-top:0">La contraseña sigue funcionando como respaldo.</p>' : ''}
+
     <button class="btn sec full" id="salir">Cerrar sesión</button>
     <button class="btn peligro full" id="salirtodo" style="margin-top:8px">Cerrar sesión en todos los dispositivos</button>
     <p class="muted" style="margin-bottom:0">Útil si se pierde un teléfono: cierra tu sesión en todos lados. Para quitarle el acceso a otra persona, Diego la saca de la lista de miembros en Supabase.</p></div>
+  ${S?.passkeyDisponible() ? '<div class="card"><h3 style="font-size:18px">Face ID</h3><div id="pk"><p class="muted">Revisando…</p></div></div>' : ''}
   <div class="card"><h3 style="font-size:18px">Respaldo</h3><p class="muted">Descarga una copia de todos los datos a este teléfono.</p>
     <div class="btns"><button class="btn sec" id="resjson">Copia completa</button><button class="btn sec" id="rescsv">Clientes (Excel)</button></div></div>`}`;
   $('#addl').onclick = formDiaLibre;
   $$('[data-ver]').forEach((b) => (b.onclick = () => { st.tab = 'agenda'; irA('dia', b.dataset.ver); }));
   $$('[data-borrar]').forEach((b) => (b.onclick = async () => { if (await preguntar('¿Quitar estos días libres?', 'Quitar')) { await store.borrarDiaLibre(b.dataset.borrar); await recargar(); } }));
-  $('#regfaceid') && ($('#regfaceid').onclick = async () => {
-    try { await S.registrarPasskey(); aviso('Face ID activado. La próxima vez toca “Entrar con Face ID”.'); }
-    catch (e) { aviso(/abort|cancel|not allowed/i.test(e.message) ? 'Se canceló la activación.' : `No se pudo activar: ${e.message}`); }
-  });
+  if ($('#pk')) seccionFaceID();
   $('#salir') && ($('#salir').onclick = async () => { if (await preguntar('¿Cerrar sesión en este teléfono?', 'Cerrar sesión')) { borrarCopias(); await S.salir(); location.reload(); } });
   $('#salirtodo') && ($('#salirtodo').onclick = async () => { if (await preguntar('Se cerrará tu sesión en todos los teléfonos y navegadores, incluido este.', 'Cerrar en todos')) { borrarCopias(); await S.salir(true); location.reload(); } });
   $('#resjson') && ($('#resjson').onclick = () => descargar(`bij-respaldo-${hoy()}.json`, JSON.stringify(D, null, 2), 'application/json'));
@@ -575,6 +573,28 @@ function vAjustes() {
     descargar(`bij-clientes-${hoy()}.csv`, '\ufeff' + [cols.join(','), ...D.clientes.map((c) => cols.map((k) => q(c[k])).join(','))].join('\n'), 'text/csv');
   });
   $('#reset') && ($('#reset').onclick = async () => { if (await preguntar('Se borran todos los cambios y vuelven los clientes de prueba.', 'Borrar y reiniciar')) { await store.reiniciar(); st.ref = hoy(); await recargar(); aviso('Datos de prueba restablecidos.'); } });
+}
+
+const fCortaIso = (iso) => (iso ? `${fCorta(iso.slice(0, 10))} ${iso.slice(0, 4)}` : '—');
+/** Estado del Face ID: si este teléfono ya lo usa no ofrece activarlo otra vez; lista y permite quitar los registrados. */
+async function seccionFaceID() {
+  const caja = $('#pk'); if (!caja) return;
+  let lista = [];
+  try { lista = await S.listarPasskeys(); } catch { caja.innerHTML = '<p class="muted">No se pudo revisar ahora (sin conexión).</p>'; return; }
+  if (!lista.length) S.olvidarPasskeyLocal();
+  const aqui = S.usaPasskey();
+  caja.innerHTML = `${aqui ? '<p style="margin:4px 0 10px"><strong>✓ Activo en este teléfono.</strong> Entra con el botón de Face ID.</p>'
+      : lista.length ? '<p class="muted">Tienes Face ID en otro dispositivo. Si en este teléfono ya entras con Face ID, no hace falta activarlo otra vez.</p><button class="btn sec full" id="regfaceid">Activar también en este teléfono</button>'
+        : '<button class="btn full" id="regfaceid">Activar Face ID en este teléfono</button><p class="muted" style="margin-bottom:0">La contraseña sigue funcionando como respaldo.</p>'}
+    ${lista.length ? `<p class="muted" style="margin:12px 0 4px">Registrados (${lista.length}):</p>${lista.map((k) => `<div class="row" style="border-top:1px solid var(--line);padding:8px 0"><span class="sp">${esc(k.friendly_name || 'Passkey')}<br><span class="muted">Creado ${esc(fCortaIso(k.created_at))} · último uso ${esc(fCortaIso(k.last_used_at))}</span></span><button class="btn sec chico" data-pk="${esc(k.id)}">Quitar</button></div>`).join('')}` : ''}`;
+  $('#regfaceid') && ($('#regfaceid').onclick = async () => {
+    try { await S.registrarPasskey(); aviso('Face ID activado.'); seccionFaceID(); }
+    catch (e) { aviso(/excluded|already|registered|InvalidState/i.test(e.message) ? 'Este teléfono ya tiene Face ID activado.' : /abort|cancel|not allowed/i.test(e.message) ? 'Se canceló la activación.' : `No se pudo activar: ${e.message}`); seccionFaceID(); }
+  });
+  $$('[data-pk]', caja).forEach((b) => (b.onclick = async () => {
+    if (!(await preguntar('¿Quitar este Face ID? Quien lo use tendrá que entrar con correo y contraseña.', 'Quitar'))) return;
+    await S.borrarPasskey(b.dataset.pk); aviso('Face ID quitado.'); seccionFaceID();
+  }));
 }
 
 function descargar(nombre, texto, tipo) {
@@ -603,22 +623,34 @@ function formDiaLibre() {
 }
 
 // ---------- inicio y sesión ----------
+const ICONO_CARA = `<svg class="cara" viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M6 15V10a4 4 0 0 1 4-4h5M33 6h5a4 4 0 0 1 4 4v5M42 33v5a4 4 0 0 1-4 4h-5M15 42h-5a4 4 0 0 1-4-4v-5"/>
+  <path d="M17 18v4M31 18v4M25 18v8h-2M18 31c3.5 3 8.5 3 12 0"/></svg>`;
 function vAcceso(modo = 'entrar', msg = '') {
   $('nav.tabs').hidden = true; $('#seccion').textContent = '';
   const t = { entrar: 'Entrar', crear: 'Crear cuenta', recuperar: 'Recuperar contraseña', nueva: 'Nueva contraseña' }[modo];
+  const conCara = modo === 'entrar' && S.passkeyDisponible();
+  const ocultarForm = conCara && S.usaPasskey() && !msg;
   vista.innerHTML = `<div class="card" style="margin-top:24px"><h2 style="font-size:26px;margin-bottom:4px">${t}</h2>
     <p class="muted">${modo === 'crear' ? 'Usa el correo autorizado. Te llegará un correo para verificarlo.' : modo === 'recuperar' ? 'Te enviamos un enlace para crear una contraseña nueva.' : modo === 'nueva' ? 'Escribe tu contraseña nueva.' : 'Agenda de Multiservices BIJ.'}</p>
     ${msg ? `<p class="card" style="background:var(--bg)">${esc(msg)}</p>` : ''}
-    <form novalidate>${modo !== 'nueva' ? '<label for="a-e">Correo</label><input id="a-e" name="email" type="email" autocomplete="email" inputmode="email" required>' : ''}
+    ${conCara ? `<button class="btn full faceid" id="faceid">${ICONO_CARA}<span>Entrar con Face ID</span></button>
+      ${ocultarForm ? '<button class="btn sec full" id="verform" style="margin-top:10px">Usar correo y contraseña</button>' : '<p class="muted" style="text-align:center;margin:12px 0 0">o con tu correo y contraseña</p>'}` : ''}
+    <form novalidate ${ocultarForm ? 'hidden' : ''}>${modo !== 'nueva' ? `<label for="a-e">Correo</label><input id="a-e" name="email" type="email" autocomplete="${modo === 'entrar' ? 'username webauthn' : 'email'}" inputmode="email" required>` : ''}
     ${modo !== 'recuperar' ? `<label for="a-p">Contraseña</label><input id="a-p" name="password" type="password" autocomplete="${modo === 'entrar' ? 'current-password' : 'new-password'}" minlength="8" required>` : ''}
-    <div class="errores" hidden></div><button class="btn full" style="margin-top:16px">${modo === 'recuperar' ? 'Enviar enlace' : t}</button></form>
-    ${modo === 'entrar' && S.passkeyDisponible() ? '<button class="btn sec full" id="faceid" style="margin-top:10px">Entrar con Face ID</button>' : ''}
-    ${modo === 'entrar' ? '<div class="btns" style="margin-top:10px"><button class="btn sec" data-m="crear">Crear cuenta</button><button class="btn sec" data-m="recuperar">Olvidé mi contraseña</button></div>' : modo !== 'nueva' ? '<button class="btn sec full" style="margin-top:10px" data-m="entrar">Volver</button>' : ''}</div>`;
+    <div class="errores" hidden></div><button class="btn ${conCara ? 'sec' : ''} full" style="margin-top:16px">${modo === 'recuperar' ? 'Enviar enlace' : t}</button></form>
+    ${modo === 'entrar' ? `<div class="btns" style="margin-top:10px" ${ocultarForm ? 'hidden' : ''} id="extras"><button class="btn sec" data-m="crear">Crear cuenta</button><button class="btn sec" data-m="recuperar">Olvidé mi contraseña</button></div>` : modo !== 'nueva' ? '<button class="btn sec full" style="margin-top:10px" data-m="entrar">Volver</button>' : ''}</div>`;
   $$('[data-m]').forEach((b) => (b.onclick = () => vAcceso(b.dataset.m)));
+  $('#verform') && ($('#verform').onclick = () => { $('form').hidden = false; $('#extras').hidden = false; $('#verform').hidden = true; $('#a-e').focus(); });
   $('#faceid') && ($('#faceid').onclick = async () => {
     try { await S.entrarConPasskey(); await entrarApp(); }
-    catch (e) { await revisar({ errores: [/abort|cancel|not allowed/i.test(e.message) ? 'Se canceló Face ID. Puedes intentarlo de nuevo o entrar con tu contraseña.' : `No se pudo entrar con Face ID: ${e.message}. Usa tu contraseña.`], avisos: [] }, vista); }
+    catch (e) {
+      if ($('form').hidden) { $('form').hidden = false; $('#extras').hidden = false; $('#verform') && ($('#verform').hidden = true); }
+      await revisar({ errores: [/abort|cancel|not allowed/i.test(e.message) ? 'Se canceló Face ID. Puedes intentarlo de nuevo o entrar con tu correo y contraseña.' : `No se pudo entrar con Face ID: ${e.message}. Usa tu correo y contraseña.`], avisos: [] }, vista);
+    }
   });
+  // Al tocar el campo de correo, el iPhone sugiere primero el passkey.
+  if (conCara) S.passkeyAutorrelleno().then((ok) => { if (ok) entrarApp(); }).catch(() => {});
   $('form').onsubmit = async (ev) => {
     ev.preventDefault();
     const email = campo(ev.target, 'email'), pass = ev.target.elements.password?.value || '';

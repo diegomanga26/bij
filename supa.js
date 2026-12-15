@@ -69,7 +69,19 @@ export async function crearCuenta(email, password) { ok(await sb.auth.signUp({ e
 export async function recuperar(email) { ok(await sb.auth.resetPasswordForEmail(email, { redirectTo: APP_URL })); }
 export async function nuevaClave(password) { ok(await sb.auth.updateUser({ password })); }
 export const passkeyDisponible = () => typeof window !== 'undefined' && !!window.PublicKeyCredential;
-export async function entrarConPasskey() { ok(await sb.auth.signInWithPasskey()); }
-export async function registrarPasskey() { ok(await sb.auth.registerPasskey()); }
+export async function entrarConPasskey() { ok(await sb.auth.signInWithPasskey()); marcarPasskey(); }
+/** Autorrelleno: el iPhone ofrece el passkey al tocar el campo de correo. Se resuelve solo si la persona lo elige. */
+export async function passkeyAutorrelleno() {
+  if (!window.PublicKeyCredential?.isConditionalMediationAvailable || !(await PublicKeyCredential.isConditionalMediationAvailable())) return false;
+  const { error } = await sb.auth.signInWithPasskey({ options: { mediation: 'conditional' } });
+  if (error) return false;
+  marcarPasskey(); return true;
+}
+export async function listarPasskeys() { return ok(await sb.auth.passkey.list()) || []; }
+export async function borrarPasskey(id) { ok(await sb.auth.passkey.delete({ passkeyId: id })); }
+export function olvidarPasskeyLocal() { try { localStorage.removeItem('bij-passkey'); } catch { /* nada */ } }
+export const usaPasskey = () => { try { return localStorage.getItem('bij-passkey') === '1'; } catch { return false; } };
+function marcarPasskey() { try { localStorage.setItem('bij-passkey', '1'); } catch { /* nada */ } }
+export async function registrarPasskey() { ok(await sb.auth.registerPasskey()); marcarPasskey(); }
 export async function salir(todos = false) { await sb.auth.signOut({ scope: todos ? 'global' : 'local' }); }
 export const alCambiarSesion = (fn) => sb.auth.onAuthStateChange((ev, s) => fn(ev, s));
