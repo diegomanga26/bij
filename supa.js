@@ -1,0 +1,53 @@
+// Almacenamiento real en Supabase, con la misma interfaz que DemoStore.
+import { createClient } from './vendor/supabase.js'; // @supabase/supabase-js 2.120.0, empaquetado
+import { SUPABASE_URL, SUPABASE_KEY, APP_URL } from './config.js';
+
+export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+
+const vacioANull = (v) => (v === '' || v === undefined ? null : v);
+const hora5 = (h) => (h ? String(h).slice(0, 5) : h);
+function ok({ data, error }) { if (error) throw new Error(error.message); return data; }
+
+const deCliente = (r) => ({ ...r, pisos: r.pisos ?? '', precio: r.precio ?? '', acceso: r.acceso || '', mascotas: r.mascotas || '', notas: r.notas || '' });
+const aCliente = (c) => ({
+  id: c.id, nombre: c.nombre, telefono: c.telefono, direccion: c.direccion, acceso: c.acceso || '', mascotas: c.mascotas || '', notas: c.notas || '',
+  idioma: c.idioma, canal: c.canal, dificultad: c.dificultad, tamano: vacioANull(c.tamano), pisos: vacioANull(c.pisos), precio: vacioANull(c.precio),
+  activo: c.activo !== false, actualizado: new Date().toISOString(),
+});
+const deHorario = (r) => ({ id: r.id, clienteId: r.cliente_id, cadaSemanas: r.cada_semanas, desde: r.desde, hasta: r.hasta, hora: hora5(r.hora), flexible: r.flexible });
+const aHorario = (h) => ({ id: h.id, cliente_id: h.clienteId, cada_semanas: h.cadaSemanas || 0, desde: h.desde, hasta: h.hasta || null, hora: h.hora, flexible: !!h.flexible });
+const deEstado = (r) => ({ horarioId: r.horario_id, fechaOriginal: r.fecha_original, estado: r.estado, nuevaFecha: r.nueva_fecha, nuevaHora: hora5(r.nueva_hora), hechaEn: r.hecha_en, actualizado: r.actualizado });
+const aEstado = (e) => ({
+  horario_id: e.horarioId, fecha_original: e.fechaOriginal, estado: e.estado, nueva_fecha: e.nuevaFecha || null, nueva_hora: e.nuevaHora || null,
+  hecha_en: e.estado === 'hecha' ? new Date(e.hechaEn || Date.now()).toISOString() : null, actualizado: new Date().toISOString(),
+});
+
+export class SupabaseStore {
+  constructor() { this.modo = 'real'; }
+  async load() {
+    const [c, h, e, l] = await Promise.all([
+      sb.from('clientes').select('*'), sb.from('horarios').select('*'),
+      sb.from('citas_estado').select('*'), sb.from('dias_libres').select('*'),
+    ]);
+    return { clientes: ok(c).map(deCliente), horarios: ok(h).map(deHorario), estados: ok(e).map(deEstado), diasLibres: ok(l).map((r) => ({ ...r, motivo: r.motivo || '' })) };
+  }
+  async guardarCliente(c) { ok(await sb.from('clientes').upsert(aCliente(c))); }
+  async guardarHorario(h) { ok(await sb.from('horarios').upsert(aHorario(h))); }
+  async guardarEstado(e) { ok(await sb.from('citas_estado').upsert(aEstado(e))); }
+  async borrarEstado(horarioId, fechaOriginal) { ok(await sb.from('citas_estado').delete().eq('horario_id', horarioId).eq('fecha_original', fechaOriginal)); }
+  async guardarDiaLibre(d) { ok(await sb.from('dias_libres').upsert({ id: d.id, desde: d.desde, hasta: d.hasta, motivo: d.motivo || '' })); }
+  async borrarDiaLibre(id) { ok(await sb.from('dias_libres').delete().eq('id', id)); }
+}
+
+// ---------- sesión ----------
+export async function sesionActual() { return ok(await sb.auth.getSession()).session; }
+export async function esMiembro() {
+  const { data, error } = await sb.from('miembros').select('email').limit(1);
+  return !error && data.length > 0;
+}
+export async function entrar(email, password) { ok(await sb.auth.signInWithPassword({ email, password })); }
+export async function crearCuenta(email, password) { ok(await sb.auth.signUp({ email, password, options: { emailRedirectTo: APP_URL } })); }
+export async function recuperar(email) { ok(await sb.auth.resetPasswordForEmail(email, { redirectTo: APP_URL })); }
+export async function nuevaClave(password) { ok(await sb.auth.updateUser({ password })); }
+export async function salir() { await sb.auth.signOut(); }
+export const alCambiarSesion = (fn) => sb.auth.onAuthStateChange((ev, s) => fn(ev, s));
