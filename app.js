@@ -1,5 +1,5 @@
-import * as C from './core.js?v=5';
-import { DemoStore, nuevoId } from './store.js?v=5';
+import * as C from './core.js?v=6';
+import { DemoStore, nuevoId } from './store.js?v=6';
 
 const DEMO = /claude|localhost|127\.0\.0\.1|usercontent/.test(location.hostname) || new URLSearchParams(location.search).has('demo');
 let store = null, S = null;
@@ -286,7 +286,7 @@ function menuCita(c) {
   if (!['hecha', 'cancelada'].includes(c.estado)) op.push(['cancelar', 'Cancelar esta fecha', 'rojo']);
   abrir(`<h2>${esc(cl.nombre)}</h2><p class="muted" style="margin:0 0 8px">${esc(fDia(c.fecha))}, ${esc(fHora(c.hora))}</p>
     <dl><dt>Dirección</dt><dd>${cl.direccion ? `<a href="https://maps.apple.com/?q=${encodeURIComponent(cl.direccion)}" target="_blank" rel="noopener">${esc(cl.direccion)}</a>` : '—'}</dd>
-    ${cl.acceso ? `<dt>Acceso</dt><dd>${esc(cl.acceso)}</dd>` : ''}${cl.mascotas ? `<dt>Mascotas</dt><dd>${esc(cl.mascotas)}</dd>` : ''}${cl.notas ? `<dt>Notas</dt><dd>${esc(cl.notas)}</dd>` : ''}
+    ${cl.acceso ? `<dt>Acceso</dt><dd>${esc(cl.acceso)}</dd>` : ''}${C.textoMascotas(cl.mascotas) ? `<dt>Mascotas</dt><dd>${esc(C.textoMascotas(cl.mascotas))}</dd>` : ''}${cl.notas ? `<dt>Notas</dt><dd>${esc(cl.notas)}</dd>` : ''}
     <dt>Teléfono</dt><dd>${tel ? `<a href="tel:${tel}">${esc(fTel(tel))}</a>` : '—'}</dd></dl>
     <div class="menu">${op.map(([k, t, cls]) => `<button data-a="${k}" class="${cls || ''}">${esc(t)}</button>`).join('')}</div>`, (h) => {
     const acc = {
@@ -398,7 +398,7 @@ function vFicha() {
     ${c.activo ? '' : '<span class="tag cancelada">Archivado</span>'}
     <dl><dt>Teléfono</dt><dd>${tel ? `<a href="tel:${tel}">${esc(fTel(tel))}</a>` : esc(c.telefono || '—')}</dd>
     <dt>Dirección</dt><dd>${c.direccion ? `<a href="https://maps.apple.com/?q=${encodeURIComponent(c.direccion)}" target="_blank" rel="noopener">${esc(c.direccion)}</a>` : '—'}</dd>
-    ${c.acceso ? `<dt>Acceso</dt><dd>${esc(c.acceso)}</dd>` : ''}${c.mascotas ? `<dt>Mascotas</dt><dd>${esc(c.mascotas)}</dd>` : ''}
+    ${c.acceso ? `<dt>Acceso</dt><dd>${esc(c.acceso)}</dd>` : ''}${C.textoMascotas(c.mascotas) ? `<dt>Mascotas</dt><dd>${esc(C.textoMascotas(c.mascotas))}</dd>` : ''}
     ${c.pisos ? `<dt>Pisos</dt><dd>${esc(c.pisos)}</dd>` : ''}
     ${c.precio ? `<dt>Precio</dt><dd>${esc(c.precio)} $</dd>` : ''}
     <dt>Mensajes</dt><dd>${esc(C.IDIOMAS[c.idioma] || '—')}, por ${c.canal === 'whatsapp' ? 'WhatsApp' : 'Mensajes'}</dd>
@@ -476,7 +476,8 @@ function formCliente(c) {
     <fieldset><legend>Idioma de los mensajes</legend>${opciones('idioma', [['fr', 'Francés'], ['en', 'Inglés'], ['es', 'Español']], c.idioma)}</fieldset>
     <fieldset><legend>Le escribe por</legend>${opciones('canal', [['sms', 'Mensajes'], ['whatsapp', 'WhatsApp']], c.canal)}</fieldset>
     ${t('pisos', 'Pisos', 'number', 'min="1" step="1" inputmode="numeric"')}${t('precio', 'Precio por casa ($)', 'number', 'min="0" step="1" inputmode="decimal"')}
-    ${t('acceso', 'Código o llave')}${t('mascotas', 'Mascotas')}
+    ${t('acceso', 'Código o llave')}
+    ${(() => { const m = C.leerMascotas(c.mascotas), cant = [[0, 'No'], [1, '1'], [2, '2'], [3, '3+', '3 o más']]; return `<fieldset><legend>Perros</legend>${opciones('m_perros', cant, m.perros)}</fieldset><fieldset><legend>Gatos</legend>${opciones('m_gatos', cant, m.gatos)}</fieldset><label for="f-m_otra">Otra mascota <span class="muted">(opcional)</span></label><input id="f-m_otra" name="m_otra" type="text" value="${esc(m.otra)}" placeholder="Ej.: conejo, pájaro" autocomplete="off">`; })()}
     <label for="f-notas">Notas</label><textarea id="f-notas" name="notas" rows="3">${esc(c.notas || '')}</textarea>
     <div class="errores" hidden></div><button class="btn full" style="margin-top:16px">Guardar</button></form>`, (h) => {
     if (n) enlazarHorario(h); else enlazarOpciones(h);
@@ -484,7 +485,8 @@ function formCliente(c) {
       ev.preventDefault();
       const f = ev.target;
       const nuevo = { ...c, id: c.id || nuevoId() };
-      for (const k of ['nombre', 'telefono', 'direccion', 'idioma', 'canal', 'dificultad', 'pisos', 'precio', 'acceso', 'mascotas', 'notas']) nuevo[k] = campo(f, k);
+      for (const k of ['nombre', 'telefono', 'direccion', 'idioma', 'canal', 'dificultad', 'pisos', 'precio', 'acceso', 'notas']) nuevo[k] = campo(f, k);
+      nuevo.mascotas = C.guardarMascotas({ perros: campo(f, 'm_perros'), gatos: campo(f, 'm_gatos'), otra: campo(f, 'm_otra') });
       if (!(await revisar(C.validarCliente(nuevo), h))) return;
       let hn = null;
       if (n) {
@@ -570,7 +572,7 @@ function vAjustes() {
   $('#rescsv') && ($('#rescsv').onclick = () => {
     const cols = ['nombre', 'telefono', 'direccion', 'acceso', 'mascotas', 'precio', 'idioma', 'canal', 'dificultad', 'pisos', 'activo', 'notas'];
     const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    descargar(`bij-clientes-${hoy()}.csv`, '\ufeff' + [cols.join(','), ...D.clientes.map((c) => cols.map((k) => q(c[k])).join(','))].join('\n'), 'text/csv');
+    descargar(`bij-clientes-${hoy()}.csv`, '\ufeff' + [cols.join(','), ...D.clientes.map((c) => cols.map((k) => q(k === 'mascotas' ? C.textoMascotas(c[k]) : c[k])).join(','))].join('\n'), 'text/csv');
   });
   $('#reset') && ($('#reset').onclick = async () => { if (await preguntar('Se borran todos los cambios y vuelven los clientes de prueba.', 'Borrar y reiniciar')) { await store.reiniciar(); st.ref = hoy(); await recargar(); aviso('Datos de prueba restablecidos.'); } });
 }
@@ -692,7 +694,7 @@ async function iniciar() {
   if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|usercontent/.test(location.hostname)) navigator.serviceWorker.register('./sw.js').catch(() => {});
   if (DEMO) { store = new DemoStore(); return recargar(); }
   $('#modo').hidden = true;
-  try { S = await import('./supa.js?v=5'); }
+  try { S = await import('./supa.js?v=6'); }
   catch { vista.innerHTML = '<div class="card"><h3>Sin conexión</h3><p class="muted">No se pudo cargar la app. Revisa internet y vuelve a abrirla.</p></div>'; return; }
   let recuperando = location.hash.includes('type=recovery');
   S.alCambiarSesion((ev) => { if (ev === 'PASSWORD_RECOVERY') { recuperando = true; vAcceso('nueva'); } });

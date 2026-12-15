@@ -293,3 +293,24 @@ export function enlaceMensaje(cliente, texto) {
   const t = encodeURIComponent(texto);
   return cliente.canal === 'whatsapp' ? `https://wa.me/${tel.slice(1)}?text=${t}` : `sms:${tel}&body=${t}`;
 }
+
+/* ---------- Mascotas ---------- */
+/** Se guarda como texto JSON {perros, gatos, otra} en la misma columna. Un texto viejo escrito a mano pasa a "otra". */
+export function leerMascotas(v) {
+  const m = { perros: 0, gatos: 0, otra: '' };
+  if (!v) return m;
+  try {
+    const o = typeof v === 'string' ? JSON.parse(v) : v;
+    if (o && typeof o === 'object') return { perros: Math.min(3, Math.max(0, Number(o.perros) || 0)), gatos: Math.min(3, Math.max(0, Number(o.gatos) || 0)), otra: String(o.otra || '').trim() };
+  } catch { /* texto viejo */ }
+  return { ...m, otra: String(v).trim() };
+}
+export function guardarMascotas(m) {
+  const x = leerMascotas(m);
+  return x.perros || x.gatos || x.otra ? JSON.stringify(x) : '';
+}
+export function textoMascotas(v) {
+  const m = leerMascotas(v);
+  const n = (k, uno, varios) => (m[k] ? `${m[k] >= 3 ? '3 o más' : m[k]} ${m[k] === 1 ? uno : varios}` : '');
+  return [n('perros', 'perro', 'perros'), n('gatos', 'gato', 'gatos'), m.otra].filter(Boolean).join(' · ');
+}

@@ -1,6 +1,6 @@
 // Almacenamiento. Hoy: modo prueba (datos en este teléfono).
 // Después: SupabaseStore con la misma interfaz (load, guardar…, borrar…).
-import { lunesDe, sumarDias, hoyMontreal } from './core.js?v=5';
+import { lunesDe, sumarDias, hoyMontreal } from './core.js?v=6';
 
 const KEY = 'bij-demo-v1';
 export const nuevoId = () => (globalThis.crypto?.randomUUID?.() || `id-${Date.now()}-${Math.random().toString(36).slice(2)}`);
@@ -12,12 +12,12 @@ function semilla() {
   const L = lunesDe(hoyMontreal());
   const c = (nombre, extra) => ({ id: nuevoId(), nombre, telefono: '514 555 01' + String(10 + Math.floor(Math.random() * 89)), direccion: '', idioma: 'fr', canal: 'sms', dificultad: 'mediana', pisos: 2, precio: 120, acceso: '', mascotas: '', notas: '', activo: true, ...extra });
   const clientes = [
-    c('Marie Tremblay', { direccion: '120 rue Principale, Brossard', dificultad: 'facil', pisos: 1, precio: 100, acceso: 'Código 4521', mascotas: 'Un gato' }),
+    c('Marie Tremblay', { direccion: '120 rue Principale, Brossard', dificultad: 'facil', pisos: 1, precio: 100, acceso: 'Código 4521', mascotas: '{"perros":0,"gatos":1,"otra":""}' }),
     c('Jean Gagnon', { direccion: '45 boul. Taschereau, La Prairie', dificultad: 'dificil', pisos: 3, precio: 180, canal: 'whatsapp' }),
     c('Sophie Roy', { direccion: '8 av. Panama, Brossard', idioma: 'en', acceso: 'Llave con el vecino' }),
     c('Luc Bouchard', { direccion: '300 rue Grande Allée, Saint-Lambert', dificultad: 'facil', pisos: 1, precio: 90 }),
     c('Ana Gómez', { direccion: '77 rue Riverside, Saint-Lambert', idioma: 'es', canal: 'whatsapp', dificultad: 'mediana' }),
-    c('Claire Côté', { direccion: '15 rue Victoria, Longueuil', dificultad: 'dificil', pisos: 2, precio: 160, mascotas: 'Dos perros' }),
+    c('Claire Côté', { direccion: '15 rue Victoria, Longueuil', dificultad: 'dificil', pisos: 2, precio: 160, mascotas: '{"perros":2,"gatos":0,"otra":""}' }),
   ];
   const [a, b, s, l, an, cl] = clientes;
   const h = (cl2, dia, hora, cada, flexible = false) => ({ id: nuevoId(), clienteId: cl2.id, desde: sumarDias(L, dia), hora, cadaSemanas: cada, hasta: null, flexible });

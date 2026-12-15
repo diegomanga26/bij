@@ -182,3 +182,11 @@ test('detecta otra casa del mismo cliente en la misma semana', () => {
   assert.equal(C.citasMismaSemana(citas, 'c1', '2026-12-22').length, 0);
   assert.equal(C.citasMismaSemana(citas, 'c1', '2026-12-18', (c) => c.horarioId === 'h1').length, 0);
 });
+
+test('mascotas: botones, texto viejo y vacío', () => {
+  assert.equal(C.textoMascotas(C.guardarMascotas({ perros: 2, gatos: 1, otra: '' })), '2 perros · 1 gato');
+  assert.equal(C.textoMascotas(C.guardarMascotas({ perros: 3, gatos: 0, otra: 'conejo' })), '3 o más perros · conejo');
+  assert.equal(C.guardarMascotas({ perros: 0, gatos: 0, otra: ' ' }), '');
+  assert.equal(C.textoMascotas('Dos perros'), 'Dos perros');
+  assert.equal(C.textoMascotas(''), '');
+});
