@@ -1,6 +1,6 @@
 // Almacenamiento real en Supabase, con la misma interfaz que DemoStore.
 import { createClient } from './vendor/supabase.js'; // @supabase/supabase-js 2.120.0, empaquetado
-import { SUPABASE_URL, SUPABASE_KEY, APP_URL } from './config.js?v=7';
+import { SUPABASE_URL, SUPABASE_KEY, APP_URL } from './config.js?v=8';
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, experimental: { passkey: true } } });
 
