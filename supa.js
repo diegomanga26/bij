@@ -1,6 +1,6 @@
 // Almacenamiento real en Supabase, con la misma interfaz que DemoStore.
 import { createClient } from './vendor/supabase.js'; // @supabase/supabase-js 2.120.0, empaquetado
-import { SUPABASE_URL, SUPABASE_KEY, APP_URL } from './config.js?v=4';
+import { SUPABASE_URL, SUPABASE_KEY, APP_URL } from './config.js?v=5';
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, experimental: { passkey: true } } });
 
@@ -70,13 +70,6 @@ export async function recuperar(email) { ok(await sb.auth.resetPasswordForEmail(
 export async function nuevaClave(password) { ok(await sb.auth.updateUser({ password })); }
 export const passkeyDisponible = () => typeof window !== 'undefined' && !!window.PublicKeyCredential;
 export async function entrarConPasskey() { ok(await sb.auth.signInWithPasskey()); marcarPasskey(); }
-/** Autorrelleno: el iPhone ofrece el passkey al tocar el campo de correo. Se resuelve solo si la persona lo elige. */
-export async function passkeyAutorrelleno() {
-  if (!window.PublicKeyCredential?.isConditionalMediationAvailable || !(await PublicKeyCredential.isConditionalMediationAvailable())) return false;
-  const { error } = await sb.auth.signInWithPasskey({ options: { mediation: 'conditional' } });
-  if (error) return false;
-  marcarPasskey(); return true;
-}
 export async function listarPasskeys() { return ok(await sb.auth.passkey.list()) || []; }
 export async function borrarPasskey(id) { ok(await sb.auth.passkey.delete({ passkeyId: id })); }
 export function olvidarPasskeyLocal() { try { localStorage.removeItem('bij-passkey'); } catch { /* nada */ } }

@@ -1,5 +1,5 @@
-import * as C from './core.js?v=4';
-import { DemoStore, nuevoId } from './store.js?v=4';
+import * as C from './core.js?v=5';
+import { DemoStore, nuevoId } from './store.js?v=5';
 
 const DEMO = /claude|localhost|127\.0\.0\.1|usercontent/.test(location.hostname) || new URLSearchParams(location.search).has('demo');
 let store = null, S = null;
@@ -636,21 +636,22 @@ function vAcceso(modo = 'entrar', msg = '') {
     ${msg ? `<p class="card" style="background:var(--bg)">${esc(msg)}</p>` : ''}
     ${conCara ? `<button class="btn full faceid" id="faceid">${ICONO_CARA}<span>Entrar con Face ID</span></button>
       ${ocultarForm ? '<button class="btn sec full" id="verform" style="margin-top:10px">Usar correo y contraseña</button>' : '<p class="muted" style="text-align:center;margin:12px 0 0">o con tu correo y contraseña</p>'}` : ''}
-    <form novalidate ${ocultarForm ? 'hidden' : ''}>${modo !== 'nueva' ? `<label for="a-e">Correo</label><input id="a-e" name="email" type="email" autocomplete="${modo === 'entrar' ? 'username webauthn' : 'email'}" inputmode="email" required>` : ''}
+    <form novalidate ${ocultarForm ? 'hidden' : ''}>${modo !== 'nueva' ? `<label for="a-e">Correo</label><input id="a-e" name="email" type="email" autocomplete="email" inputmode="email" required>` : ''}
     ${modo !== 'recuperar' ? `<label for="a-p">Contraseña</label><input id="a-p" name="password" type="password" autocomplete="${modo === 'entrar' ? 'current-password' : 'new-password'}" minlength="8" required>` : ''}
     <div class="errores" hidden></div><button class="btn ${conCara ? 'sec' : ''} full" style="margin-top:16px">${modo === 'recuperar' ? 'Enviar enlace' : t}</button></form>
     ${modo === 'entrar' ? `<div class="btns" style="margin-top:10px" ${ocultarForm ? 'hidden' : ''} id="extras"><button class="btn sec" data-m="crear">Crear cuenta</button><button class="btn sec" data-m="recuperar">Olvidé mi contraseña</button></div>` : modo !== 'nueva' ? '<button class="btn sec full" style="margin-top:10px" data-m="entrar">Volver</button>' : ''}</div>`;
   $$('[data-m]').forEach((b) => (b.onclick = () => vAcceso(b.dataset.m)));
   $('#verform') && ($('#verform').onclick = () => { $('form').hidden = false; $('#extras').hidden = false; $('#verform').hidden = true; $('#a-e').focus(); });
   $('#faceid') && ($('#faceid').onclick = async () => {
+    const b = $('#faceid'); if (b.disabled) return; // evita dos solicitudes seguidas
+    b.disabled = true; const txt = b.querySelector('span').textContent; b.querySelector('span').textContent = 'Esperando Face ID…';
     try { await S.entrarConPasskey(); await entrarApp(); }
     catch (e) {
+      b.disabled = false; b.querySelector('span').textContent = txt;
       if ($('form').hidden) { $('form').hidden = false; $('#extras').hidden = false; $('#verform') && ($('#verform').hidden = true); }
       await revisar({ errores: [/abort|cancel|not allowed/i.test(e.message) ? 'Se canceló Face ID. Puedes intentarlo de nuevo o entrar con tu correo y contraseña.' : `No se pudo entrar con Face ID: ${e.message}. Usa tu correo y contraseña.`], avisos: [] }, vista);
     }
   });
-  // Al tocar el campo de correo, el iPhone sugiere primero el passkey.
-  if (conCara) S.passkeyAutorrelleno().then((ok) => { if (ok) entrarApp(); }).catch(() => {});
   $('form').onsubmit = async (ev) => {
     ev.preventDefault();
     const email = campo(ev.target, 'email'), pass = ev.target.elements.password?.value || '';
@@ -691,7 +692,7 @@ async function iniciar() {
   if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|usercontent/.test(location.hostname)) navigator.serviceWorker.register('./sw.js').catch(() => {});
   if (DEMO) { store = new DemoStore(); return recargar(); }
   $('#modo').hidden = true;
-  try { S = await import('./supa.js?v=4'); }
+  try { S = await import('./supa.js?v=5'); }
   catch { vista.innerHTML = '<div class="card"><h3>Sin conexión</h3><p class="muted">No se pudo cargar la app. Revisa internet y vuelve a abrirla.</p></div>'; return; }
   let recuperando = location.hash.includes('type=recovery');
   S.alCambiarSesion((ev) => { if (ev === 'PASSWORD_RECOVERY') { recuperando = true; vAcceso('nueva'); } });
