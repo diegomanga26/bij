@@ -191,3 +191,10 @@ test('mascotas: contadores, texto viejo y vacío', () => {
   assert.equal(C.textoMascotas('Dos perros'), 'Dos perros (1)');
   assert.equal(C.leerMascotas('{"perros":-3,"gatos":99}').gatos, 30);
 });
+
+test('mensaje: sin doble punto después de a.m./p.m.', () => {
+  for (const idioma of ['es', 'en', 'fr']) {
+    const t = C.mensajeConfirmacion({ nombre: 'Sophie Roy', idioma }, '2026-12-15', '09:00');
+    assert.ok(!/\.\./.test(t), t);
+  }
+});

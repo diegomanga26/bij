@@ -284,7 +284,8 @@ export function mensajeConfirmacion(cliente, fecha, hora) {
   return PLANTILLAS[idioma]
     .replace('{nombre}', nombre)
     .replace('{dia}', formatoDia(fecha, idioma))
-    .replace('{hora}', formatoHora(hora, idioma));
+    .replace('{hora}', formatoHora(hora, idioma))
+    .replace(/\.\./g, '.'); // "9:00 a.m." seguido del punto de la frase
 }
 /** Enlace que abre Mensajes o WhatsApp con el texto escrito. */
 export function enlaceMensaje(cliente, texto) {

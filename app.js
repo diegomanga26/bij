@@ -1,5 +1,5 @@
-import * as C from './core.js?v=12';
-import { DemoStore, nuevoId } from './store.js?v=12';
+import * as C from './core.js?v=13';
+import { DemoStore, nuevoId } from './store.js?v=13';
 
 const DEMO = /claude|localhost|127\.0\.0\.1|usercontent/.test(location.hostname) || new URLSearchParams(location.search).has('demo');
 let store = null, S = null;
@@ -82,7 +82,7 @@ document.addEventListener('visibilitychange', () => { if (store && document.visi
 
 function aviso(msg) {
   let t = $('#toast');
-  if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); Object.assign(t.style, { position: 'fixed', left: '50%', bottom: 'calc(100px + env(safe-area-inset-bottom))', transform: 'translateX(-50%)', background: '#22313F', color: '#fff', padding: '10px 16px', borderRadius: '12px', zIndex: 50, maxWidth: '90vw', textAlign: 'center' }); document.body.append(t); }
+  if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); Object.assign(t.style, { position: 'fixed', left: '50%', top: 'calc(76px + env(safe-area-inset-top))', transform: 'translateX(-50%)', background: '#22313F', color: '#fff', padding: '10px 16px', borderRadius: '12px', zIndex: 50, maxWidth: '90vw', textAlign: 'center' }); document.body.append(t); }
   t.textContent = msg; t.hidden = false; clearTimeout(t._t); t._t = setTimeout(() => (t.hidden = true), 3200);
 }
 
@@ -203,7 +203,10 @@ function resumenDia(citas, fecha) {
   const estado = !act.length ? 'sin' : hechas === act.length ? 'completo' : fecha < hoy() ? 'atrasado' : hechas ? 'parcial' : 'pendiente';
   return { act, total: act.length, hechas, estado };
 }
-const textoEstado = (r) => r.estado === 'completo' ? 'Completado' : r.estado === 'atrasado' ? `${r.total - r.hechas === 1 ? 'Falta 1' : `Faltan ${r.total - r.hechas}`} por marcar` : r.total ? `${r.hechas} de ${r.total} hechas` : 'Sin casas';
+const hechasDe = (h, t) => `${h} de ${t} ${t === 1 ? 'hecha' : 'hechas'}`;
+const nPuntos = (n) => `${n} ${n === 1 ? 'punto' : 'puntos'}`;
+const faltan = (n) => (n === 1 ? 'Falta 1' : `Faltan ${n}`);
+const textoEstado = (r) => r.estado === 'completo' ? 'Completado' : r.estado === 'atrasado' ? `${faltan(r.total - r.hechas)} por marcar` : r.total ? hechasDe(r.hechas, r.total) : 'Sin casas';
 const puntosCarga = (act) => act.reduce((t, c) => t + (C.DIFICULTADES[c.cliente.dificultad]?.puntos || 0), 0);
 const barraCarga = (act) => act.length ? `<span class="cargabar" role="img" aria-label="Carga del día: ${puntosCarga(act)} puntos">${act.map((c) => `<i class="${esc(c.cliente.dificultad)} ${c.estado === 'hecha' ? 'hecha' : ''}" style="flex-grow:${C.DIFICULTADES[c.cliente.dificultad]?.puntos || 1}"></i>`).join('')}</span>` : '';
 const puntos = (act) => `<span class="puntos" aria-hidden="true">${act.map((c) => `<i class="${esc(c.cliente.dificultad)}"></i>`).join('')}</span>`;
@@ -234,7 +237,7 @@ function vMes() {
         <span class="n">${Number(f.slice(8))}</span>${r.estado === 'completo' ? icono('check', 'marca') : puntos(r.act)}
         ${r.total && r.estado !== 'completo' ? `<span class="mini"><i style="width:${Math.round((r.hechas / r.total) * 100)}%"></i></span>` : ''}</button>`; }).join('')}</div>
     ${leyenda}
-    <p class="muted" style="text-align:center;margin-top:6px">${pluralCasas(delMes.length)} este mes · ${delMes.filter((c) => c.estado === 'hecha').length} hechas</p>`,
+    <p class="muted" style="text-align:center;margin-top:6px">${pluralCasas(delMes.length)} este mes · ${((n) => `${n} ${n === 1 ? 'hecha' : 'hechas'}`)(delMes.filter((c) => c.estado === 'hecha').length)}</p>`,
     enlazar: () => {
       enlazarNav((d) => { const mm = m + d; const yy = y + Math.floor((mm - 1) / 12); const m2 = ((mm - 1) % 12 + 12) % 12 + 1; return `${yy}-${String(m2).padStart(2, '0')}-01`; });
       $$('[data-dia]').forEach((b) => (b.onclick = () => irA('dia', b.dataset.dia)));
@@ -247,7 +250,7 @@ function vSemana() {
   const S = C.semana(D, st.ref);
   return {
     html: `${navegador(`${fCorta(S.lunes)} – ${fCorta(C.sumarDias(S.lunes, 5))}`, S.lunes === C.lunesDe(hoy()))}
-    <div class="card ${S.completa ? 'okcard' : ''}"><div class="row"><strong>${S.completa ? 'Semana completada' : `${S.hechas} de ${pluralCasas(S.total)} hechas`}</strong><span class="sp"></span>${S.completa ? icono('check', 'grande') : ''}</div>
+    <div class="card ${S.completa ? 'okcard' : ''}"><div class="row"><strong>${S.completa ? 'Semana completada' : `${S.hechas} de ${pluralCasas(S.total)} ${S.total === 1 ? 'hecha' : 'hechas'}`}</strong><span class="sp"></span>${S.completa ? icono('check', 'grande') : ''}</div>
       ${S.completa ? '' : `<span class="barra"><i style="width:${S.total ? Math.round((S.hechas / S.total) * 100) : 0}%"></i></span>`}</div>
     ${S.dias.map((d) => { const r = resumenDia(d.citas, d.fecha); return `<button class="diacard ${r.estado} ${d.fecha === hoy() ? 'hoy' : ''}" data-dia="${d.fecha}">
       <span class="estado-ico">${r.estado === 'completo' ? icono('check') : r.total ? `${r.hechas}/${r.total}` : '–'}</span>
@@ -292,9 +295,9 @@ function vDia() {
   return {
     html: `${navegador(fDia(f), f === hoy())}
     ${C.enDiaLibre(D.diasLibres, f) ? '<p><span class="tag alerta">Día libre de Bertha</span></p>' : ''}
-    ${r.total ? `<div class="card"><div class="row"><strong>Carga del día</strong><span class="sp"></span><span class="muted">${pluralCasas(r.total)} · ${puntosCarga(r.act)} puntos</span></div>${barraCarga(r.act)}<p class="muted" style="margin:6px 0 0">Fácil 1 · Mediana 2 · Difícil 3 puntos</p></div>` : ''}
+    ${r.total ? `<div class="card"><div class="row"><strong>Carga del día</strong><span class="sp"></span><span class="muted">${pluralCasas(r.total)} · ${nPuntos(puntosCarga(r.act))}</span></div>${barraCarga(r.act)}<p class="muted" style="margin:6px 0 0">Fácil 1 · Mediana 2 · Difícil 3 puntos</p></div>` : ''}
     ${r.estado === 'completo' ? `<div class="card okcard"><div class="row">${icono('check', 'grande')}<span class="sp"><strong style="font-size:18px">Día completado</strong><br><span>${r.total === 1 ? '1 casa hecha' : `${r.total} casas hechas`}</span></span></div></div>`
-      : r.total ? `<div class="card"><div class="row"><strong>${r.estado === 'atrasado' ? `${r.total - r.hechas === 1 ? 'Falta 1' : `Faltan ${r.total - r.hechas}`} por marcar` : `Faltan ${r.total - r.hechas} de ${r.total}`}</strong><span class="sp"></span><span class="muted">${r.hechas} hechas</span></div><span class="barra"><i style="width:${Math.round((r.hechas / r.total) * 100)}%"></i></span></div>` : ''}
+      : r.total ? `<div class="card"><div class="row"><strong>${r.estado === 'atrasado' ? `${faltan(r.total - r.hechas)} por marcar` : `${faltan(r.total - r.hechas)} de ${r.total}`}</strong><span class="sp"></span><span class="muted">${r.hechas} ${r.hechas === 1 ? 'hecha' : 'hechas'}</span></div><span class="barra"><i style="width:${Math.round((r.hechas / r.total) * 100)}%"></i></span></div>` : ''}
     ${orden.map(tarjetaCasa).join('') || `<p class="vacio">${dom ? 'Domingo: no se trabaja.' : 'Sin casas este día.'}</p>`}
     ${dom ? '' : '<button class="btn sec full" id="extra">+ Casa extra este día</button>'}`,
     enlazar: () => {
@@ -327,6 +330,7 @@ function menuCita(c) {
   const op = [];
   if (['pendiente', 'confirmada'].includes(c.estado)) op.push(['mensaje', 'Enviar confirmación por mensaje']);
   if (c.estado === 'pendiente') op.push(['confirmada', 'Marcar como confirmada']);
+  if (c.estado === 'confirmada') op.push(['desconfirmar', 'Quitar confirmación']);
   if (!['hecha', 'cancelada'].includes(c.estado)) op.push(['mover', 'Mover a otro día u hora']);
   if (c.movida && c.estado !== 'hecha') op.push(['original', 'Volver a la fecha original']);
   if (c.estado === 'hecha') op.push(['deshacer', 'Desmarcar como hecha']);
@@ -341,6 +345,7 @@ function menuCita(c) {
       mensaje: () => hojaMensaje(c),
       deshacer: async () => { cerrar(); await accion('deshacer', c); },
       confirmada: async () => { await cambiarEstado(c, { estado: 'confirmada' }); cerrar(); render(); aviso('Marcada como confirmada.'); },
+      desconfirmar: async () => { await cambiarEstado(c, { estado: 'pendiente' }); cerrar(); render(); aviso('Ya no figura como confirmada.'); },
       mover: () => formMover(c),
       original: async () => { await cambiarEstado(c, { nuevaFecha: null, nuevaHora: null, estado: 'pendiente' }); cerrar(); render(); aviso('Volvió a su fecha original.'); },
       ficha: () => { cerrar(); st.tab = 'ficha'; st.clienteId = cl.id; render(); scrollTo(0, 0); },
@@ -391,13 +396,13 @@ function formMover(c) {
 function formExtra(fecha) {
   const activos = D.clientes.filter((c) => c.activo).sort((a, b) => a.nombre.localeCompare(b.nombre));
   abrir(`<h2>Casa extra</h2><p class="muted">${esc(fDia(fecha))}. Solo este día; no cambia su horario.</p>
-    <form novalidate>${activos.length ? `<label for="x-c">Cliente</label><select id="x-c" name="cliente">${activos.map((c) => `<option value="${esc(c.id)}">${esc(c.nombre)}</option>`).join('')}</select>` : '<p class="errores">Primero agrega un cliente en la pestaña Clientes.</p>'}
+    <form novalidate>${activos.length ? `<label for="x-c">Cliente</label><select id="x-c" name="cliente"><option value="" selected disabled>Elige un cliente</option>${activos.map((c) => `<option value="${esc(c.id)}">${esc(c.nombre)}</option>`).join('')}</select>` : '<p class="errores">Primero agrega un cliente en la pestaña Clientes.</p>'}
     <label for="x-h">Hora de llegada</label><input id="x-h" name="hora" type="time" value="09:00" step="900">
     <div class="errores" hidden></div><button class="btn full" style="margin-top:16px" ${activos.length ? '' : 'disabled'}>Agregar</button></form>`, (h) => {
     $('form', h).onsubmit = async (ev) => {
       ev.preventDefault();
       const hn = { id: nuevoId(), clienteId: campo(ev.target, 'cliente'), desde: fecha, hora: campo(ev.target, 'hora'), cadaSemanas: 0, hasta: null, flexible: false };
-      const r = C.validarHorario(hn, D.horarios, hoy(), true);
+      const r = hn.clienteId ? C.validarHorario(hn, D.horarios, hoy(), true) : { errores: ['Elige un cliente.'], avisos: [] };
       if (!r.errores.length) {
         const ch = C.choques(C.citasEnRango(D, fecha, fecha), fecha, hn.hora);
         if (ch.length) r.avisos.push(`A esa hora ya está ${ch.map((x) => x.cliente.nombre).join(', ')}. ¿Agregar de todas formas?`);
@@ -414,8 +419,9 @@ function formExtra(fecha) {
 const proximas = (id, n = 1) => C.citasEnRango(D, hoy(), C.sumarDias(hoy(), 120)).filter((c) => c.cliente.id === id && !['cancelada', 'hecha'].includes(c.estado)).slice(0, n);
 
 function vClientes() {
-  const q = st.buscar.toLowerCase();
-  const lista = D.clientes.filter((c) => c.activo !== st.archivados && `${c.nombre} ${c.direccion}`.toLowerCase().includes(q)).sort((a, b) => a.nombre.localeCompare(b.nombre));
+  const plano = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); // busca sin importar tildes
+  const q = plano(st.buscar).trim();
+  const lista = D.clientes.filter((c) => c.activo !== st.archivados && plano(`${c.nombre} ${c.direccion} ${c.telefono}`).includes(q)).sort((a, b) => a.nombre.localeCompare(b.nombre));
   vista.innerHTML = `<button class="btn full" id="nuevo" style="margin-bottom:12px">+ Nuevo cliente</button>
     <input id="q" type="search" aria-label="Buscar cliente" value="${esc(st.buscar)}" placeholder="Buscar por nombre o dirección" style="margin-bottom:12px">
     <div class="lista">${lista.map((c) => { const p = proximas(c.id)[0]; return `<button class="item" data-id="${esc(c.id)}"><span class="franja ${esc(c.dificultad)}"></span>
@@ -439,7 +445,8 @@ function vFicha() {
   const c = cliente(st.clienteId);
   if (!c) { st.tab = 'clientes'; return render(); }
   const tel = C.normalizarTelefono(c.telefono || '');
-  const hs = D.horarios.filter((h) => h.clienteId === c.id && h.cadaSemanas && (!h.hasta || h.hasta >= hoy()));
+  // Solo horarios que todavía tienen casas por delante (uno cambiado o terminado ya no se muestra).
+  const hs = D.horarios.filter((h) => h.clienteId === c.id && h.cadaSemanas && C.ocurrencias(h, hoy(), C.sumarDias(hoy(), 400)).length);
   const prox = proximas(c.id, 4);
   vista.innerHTML = `<button class="btn sec" id="atras" style="margin-bottom:10px">‹ Clientes</button>
   <div class="card"><div class="row"><h2 style="font-size:26px">${esc(c.nombre)}</h2><span class="sp"></span><span class="chip ${esc(c.dificultad)}">${esc(C.DIFICULTADES[c.dificultad]?.nombre || '')}</span></div>
@@ -712,7 +719,7 @@ function vAcceso(modo = 'entrar', msg = '') {
   const conCara = modo === 'entrar' && S.passkeyDisponible?.();
   const ocultarForm = conCara && S.usaPasskey?.() && !msg;
   vista.innerHTML = `<div class="card" style="margin-top:24px">${modo === 'entrar' ? LOGO_V : ''}<h2 style="font-size:26px;margin-bottom:4px">${t}</h2>
-    ${modo !== 'entrar' ? `<p class="muted">${modo === 'crear' ? 'Usa el correo autorizado. Te llegará un correo para verificarlo.' : modo === 'recuperar' ? 'Te enviamos un enlace para crear una contraseña nueva.' : 'Escribe tu contraseña nueva.'}</p>` : ''}
+    ${modo !== 'entrar' ? `<p class="muted">${modo === 'crear' ? 'Usa el correo autorizado. Te llegará un correo para verificarlo.' : modo === 'recuperar' ? 'Te enviaremos un enlace para crear una contraseña nueva.' : 'Escribe tu contraseña nueva.'}</p>` : ''}
     ${msg ? `<p class="card" style="background:var(--bg)">${esc(msg)}</p>` : ''}
     ${conCara ? `<button class="btn full faceid" id="faceid">${ICONO_CARA}<span>Entrar con Face ID</span></button>
       ${ocultarForm ? '<button class="btn sec full" id="verform" style="margin-top:10px">Usar correo y contraseña</button>' : '<p class="muted" style="text-align:center;margin:12px 0 0">o con tu correo y contraseña</p>'}` : ''}
@@ -773,7 +780,7 @@ async function iniciar() {
   if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|usercontent/.test(location.hostname)) navigator.serviceWorker.register('./sw.js').catch(() => {});
   if (DEMO) { store = new DemoStore(); return recargar(); }
   $('#modo').hidden = true;
-  try { S = await import('./supa.js?v=12'); }
+  try { S = await import('./supa.js?v=13'); }
   catch { vista.innerHTML = '<div class="card"><h3>Sin conexión</h3><p class="muted">No se pudo cargar la app. Revisa internet y vuelve a abrirla.</p></div>'; return; }
   let recuperando = location.hash.includes('type=recovery');
   S.alCambiarSesion((ev) => { if (ev === 'PASSWORD_RECOVERY') { recuperando = true; vAcceso('nueva'); } });
