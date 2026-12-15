@@ -10,14 +10,14 @@ function escribir(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); } cat
 
 function semilla() {
   const L = lunesDe(hoyMontreal());
-  const c = (nombre, extra) => ({ id: nuevoId(), nombre, telefono: '514 555 01' + String(10 + Math.floor(Math.random() * 89)), direccion: '', idioma: 'fr', canal: 'sms', dificultad: 'mediana', tamano: 'mediana', pisos: 2, precio: 120, acceso: '', mascotas: '', notas: '', activo: true, ...extra });
+  const c = (nombre, extra) => ({ id: nuevoId(), nombre, telefono: '514 555 01' + String(10 + Math.floor(Math.random() * 89)), direccion: '', idioma: 'fr', canal: 'sms', dificultad: 'mediana', pisos: 2, precio: 120, acceso: '', mascotas: '', notas: '', activo: true, ...extra });
   const clientes = [
     c('Marie Tremblay', { direccion: '120 rue Principale, Brossard', dificultad: 'facil', pisos: 1, precio: 100, acceso: 'Código 4521', mascotas: 'Un gato' }),
-    c('Jean Gagnon', { direccion: '45 boul. Taschereau, La Prairie', dificultad: 'dificil', tamano: 'grande', pisos: 3, precio: 180, canal: 'whatsapp' }),
+    c('Jean Gagnon', { direccion: '45 boul. Taschereau, La Prairie', dificultad: 'dificil', pisos: 3, precio: 180, canal: 'whatsapp' }),
     c('Sophie Roy', { direccion: '8 av. Panama, Brossard', idioma: 'en', acceso: 'Llave con el vecino' }),
     c('Luc Bouchard', { direccion: '300 rue Grande Allée, Saint-Lambert', dificultad: 'facil', pisos: 1, precio: 90 }),
     c('Ana Gómez', { direccion: '77 rue Riverside, Saint-Lambert', idioma: 'es', canal: 'whatsapp', dificultad: 'mediana' }),
-    c('Claire Côté', { direccion: '15 rue Victoria, Longueuil', dificultad: 'dificil', tamano: 'grande', pisos: 2, precio: 160, mascotas: 'Dos perros' }),
+    c('Claire Côté', { direccion: '15 rue Victoria, Longueuil', dificultad: 'dificil', pisos: 2, precio: 160, mascotas: 'Dos perros' }),
   ];
   const [a, b, s, l, an, cl] = clientes;
   const h = (cl2, dia, hora, cada, flexible = false) => ({ id: nuevoId(), clienteId: cl2.id, desde: sumarDias(L, dia), hora, cadaSemanas: cada, hasta: null, flexible });

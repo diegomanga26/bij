@@ -226,6 +226,28 @@ export function cambiarHorario(actual, aPartir, nuevoDia, nuevaHora, nuevoId) {
   };
 }
 
+/** Otras casas activas del mismo cliente en la misma semana (lunes a domingo) que `fecha`. */
+export function citasMismaSemana(citas, clienteId, fecha, ignorar = () => false) {
+  const L = lunesDe(fecha), F = sumarDias(L, 6);
+  return citas.filter((c) => c.cliente.id === clienteId && c.estado !== 'cancelada' && c.fecha >= L && c.fecha <= F && !ignorar(c));
+}
+
+/**
+ * Plan para cambiar un horario: el anterior termina antes de la semana de la primera visita nueva,
+ * para que la casa no quede dos veces esa semana. Si esa semana ya se hizo la casa con el horario
+ * anterior, la conserva y corre el nuevo horario a la semana siguiente.
+ */
+export function planCambioHorario(actual, nuevo, estados) {
+  const L = lunesDe(nuevo.desde);
+  const enSemana = ocurrencias(actual, L, sumarDias(L, 6));
+  const hecha = enSemana.some((f) => estados.some((e) => e.horarioId === actual.id && e.fechaOriginal === f && e.estado === 'hecha'));
+  const max = (a, b) => (a > b ? a : b);
+  if (hecha) {
+    return { cerrado: { ...actual, hasta: max(sumarDias(L, 6), sumarDias(actual.desde, -1)) }, nuevo: { ...nuevo, desde: primeraFechaDesde(sumarDias(L, 7), diaSemana(nuevo.desde)) }, corrido: true };
+  }
+  return { cerrado: { ...actual, hasta: max(sumarDias(L, -1), sumarDias(actual.desde, -1)) }, nuevo, corrido: false };
+}
+
 // ---------- mensajes ----------
 export const PLANTILLAS = {
   fr: "Bonjour {nombre}, c'est Bertha de Multiservices BIJ. Je vous confirme notre rendez-vous du {dia} à {hora}. Si vous avez besoin de changer quoi que ce soit, n'hésitez pas à m'écrire. Merci beaucoup!",

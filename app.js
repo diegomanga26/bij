@@ -330,6 +330,7 @@ function formMover(c) {
         const ch = C.choques(cerca, fecha, hora, c.id);
         if (ch.length) r.avisos.push(`A esa hora ya está ${ch.map((x) => x.cliente.nombre).join(', ')}. ¿Mover de todas formas?`);
         if (C.enDiaLibre(D.diasLibres, fecha)) r.avisos.push('Ese día es libre para Bertha. ¿Mover de todas formas?');
+        if (C.lunesDe(fecha) !== C.lunesDe(c.fecha)) avisoSemana(r, c.cliente.id, fecha, (x) => x.id === c.id);
       }
       if (!(await revisar(r, h))) return;
       const vuelve = fecha === c.fechaOriginal && hora === D.horarios.find((x) => x.id === c.horarioId)?.hora;
@@ -353,6 +354,7 @@ function formExtra(fecha) {
         const ch = C.choques(C.citasEnRango(D, fecha, fecha), fecha, hn.hora);
         if (ch.length) r.avisos.push(`A esa hora ya está ${ch.map((x) => x.cliente.nombre).join(', ')}. ¿Agregar de todas formas?`);
         if (C.enDiaLibre(D.diasLibres, fecha)) r.avisos.push('Ese día es libre para Bertha. ¿Agregar de todas formas?');
+        avisoSemana(r, hn.clienteId, fecha);
       }
       if (!(await revisar(r, h))) return;
       await store.guardarHorario(hn); cerrar(); await recargar(); aviso('Casa agregada.');
@@ -397,7 +399,7 @@ function vFicha() {
     <dl><dt>Teléfono</dt><dd>${tel ? `<a href="tel:${tel}">${esc(fTel(tel))}</a>` : esc(c.telefono || '—')}</dd>
     <dt>Dirección</dt><dd>${c.direccion ? `<a href="https://maps.apple.com/?q=${encodeURIComponent(c.direccion)}" target="_blank" rel="noopener">${esc(c.direccion)}</a>` : '—'}</dd>
     ${c.acceso ? `<dt>Acceso</dt><dd>${esc(c.acceso)}</dd>` : ''}${c.mascotas ? `<dt>Mascotas</dt><dd>${esc(c.mascotas)}</dd>` : ''}
-    <dt>Casa</dt><dd>${esc([c.tamano && { pequena: 'Pequeña', mediana: 'Mediana', grande: 'Grande' }[c.tamano], c.pisos && `${c.pisos} ${Number(c.pisos) === 1 ? 'piso' : 'pisos'}`].filter(Boolean).join(', ') || '—')}</dd>
+    ${c.pisos ? `<dt>Pisos</dt><dd>${esc(c.pisos)}</dd>` : ''}
     ${c.precio ? `<dt>Precio</dt><dd>${esc(c.precio)} $</dd>` : ''}
     <dt>Mensajes</dt><dd>${esc(C.IDIOMAS[c.idioma] || '—')}, por ${c.canal === 'whatsapp' ? 'WhatsApp' : 'Mensajes'}</dd>
     ${c.notas ? `<dt>Notas</dt><dd>${esc(c.notas)}</dd>` : ''}</dl>
@@ -447,19 +449,25 @@ function enlazarHorario(raiz) {
 function leerHorario(form, base) {
   return { ...base, desde: campo(form, 'desde'), hora: campo(form, 'hora'), cadaSemanas: Number(campo(form, 'cada')), flexible: campo(form, 'flexible') === 'si', hasta: null };
 }
-async function validarYGuardarHorario(hn, raiz, otros) {
+/** Aviso si el cliente ya tiene otra casa esa semana. */
+function avisoSemana(r, clienteId, fecha, ignorar) {
+  const ya = C.citasMismaSemana(C.citasEnRango(D, C.lunesDe(fecha), C.sumarDias(C.lunesDe(fecha), 6)), clienteId, fecha, ignorar);
+  if (ya.length) r.avisos.push(`Este cliente ya tiene casa esa semana (${ya.map((x) => `${C.formatoDia(x.fecha, 'es')}`).join(', ')}). Una casa normalmente no se hace dos veces la misma semana. ¿Agregar de todas formas?`);
+}
+async function validarYGuardarHorario(hn, raiz, otros, ignorar) {
   const r = { errores: [], avisos: [] };
   if (!hn.desde) r.errores.push('Elige el día.');
   else Object.assign(r, C.validarHorario(hn, otros, hoy(), true));
   if (!r.errores.length) {
     const ch = C.choques(C.citasEnRango(D, hn.desde, hn.desde), hn.desde, hn.hora);
     if (ch.length) r.avisos.push(`El ${C.formatoDia(hn.desde, 'es')} a esa hora ya está ${ch.map((x) => x.cliente.nombre).join(', ')}. ¿Guardar de todas formas?`);
+    avisoSemana(r, hn.clienteId, hn.desde, ignorar);
   }
   return revisar(r, raiz);
 }
 
 function formCliente(c) {
-  const n = !c; c = c || { idioma: 'fr', canal: 'sms', dificultad: 'mediana', tamano: 'mediana', activo: true };
+  const n = !c; c = c || { idioma: 'fr', canal: 'sms', dificultad: 'mediana', activo: true };
   const t = (name, lab, type = 'text', extra = '') => `<label for="f-${name}">${lab}</label><input id="f-${name}" name="${name}" type="${type}" value="${esc(c[name] ?? '')}" ${extra}>`;
   abrir(`<h2>${n ? 'Nuevo cliente' : 'Editar datos'}</h2><form novalidate>
     ${t('nombre', 'Nombre', 'text', 'autocomplete="off"')}${t('telefono', 'Teléfono', 'tel', 'inputmode="tel"')}${t('direccion', 'Dirección')}
@@ -467,7 +475,6 @@ function formCliente(c) {
     ${n ? `<h3 style="font-size:18px;margin-top:20px">Cuándo va</h3>${camposHorario()}<h3 style="font-size:18px;margin-top:20px">Más datos</h3>` : ''}
     <fieldset><legend>Idioma de los mensajes</legend>${opciones('idioma', [['fr', 'Francés'], ['en', 'Inglés'], ['es', 'Español']], c.idioma)}</fieldset>
     <fieldset><legend>Le escribe por</legend>${opciones('canal', [['sms', 'Mensajes'], ['whatsapp', 'WhatsApp']], c.canal)}</fieldset>
-    <fieldset><legend>Tamaño</legend>${opciones('tamano', [['pequena', 'Pequeña'], ['mediana', 'Mediana'], ['grande', 'Grande']], c.tamano)}</fieldset>
     ${t('pisos', 'Pisos', 'number', 'min="1" step="1" inputmode="numeric"')}${t('precio', 'Precio por casa ($)', 'number', 'min="0" step="1" inputmode="decimal"')}
     ${t('acceso', 'Código o llave')}${t('mascotas', 'Mascotas')}
     <label for="f-notas">Notas</label><textarea id="f-notas" name="notas" rows="3">${esc(c.notas || '')}</textarea>
@@ -477,7 +484,7 @@ function formCliente(c) {
       ev.preventDefault();
       const f = ev.target;
       const nuevo = { ...c, id: c.id || nuevoId() };
-      for (const k of ['nombre', 'telefono', 'direccion', 'idioma', 'canal', 'dificultad', 'tamano', 'pisos', 'precio', 'acceso', 'mascotas', 'notas']) nuevo[k] = campo(f, k);
+      for (const k of ['nombre', 'telefono', 'direccion', 'idioma', 'canal', 'dificultad', 'pisos', 'precio', 'acceso', 'mascotas', 'notas']) nuevo[k] = campo(f, k);
       if (!(await revisar(C.validarCliente(nuevo), h))) return;
       let hn = null;
       if (n) {
@@ -503,10 +510,17 @@ function formHorario(cl, actual = null) {
     enlazarHorario(h);
     $('form', h).onsubmit = async (ev) => {
       ev.preventDefault();
-      const hn = leerHorario(ev.target, { id: nuevoId(), clienteId: cl.id });
+      let hn = leerHorario(ev.target, { id: nuevoId(), clienteId: cl.id });
       const otros = D.horarios.filter((x) => !actual || x.id !== actual.id);
-      if (!(await validarYGuardarHorario(hn, h, otros))) return;
-      if (actual) await store.guardarHorario({ ...actual, hasta: C.sumarDias(hn.desde, -1) });
+      let plan = null;
+      if (actual && C.esFecha(hn.desde)) {
+        plan = C.planCambioHorario(actual, hn, D.estados);
+        hn = plan.nuevo;
+        if (plan.corrido && !(await preguntar(`Esta semana ya se hizo la casa con el horario anterior. El nuevo empieza el ${C.formatoDia(hn.desde, 'es')}. ¿Continuar?`, 'Continuar'))) return;
+      }
+      // al cambiar, las casas del horario anterior no cuentan como "otra casa en la semana"
+      if (!(await validarYGuardarHorario(hn, h, otros, (c) => !!actual && c.horarioId === actual.id))) return;
+      if (plan) await store.guardarHorario(plan.cerrado);
       await store.guardarHorario(hn); cerrar(); await recargar(); aviso(actual ? `Cambiado desde el ${C.formatoDia(hn.desde, 'es')}.` : 'Día agregado.');
     };
   });
@@ -556,7 +570,7 @@ function vAjustes() {
   $('#salirtodo') && ($('#salirtodo').onclick = async () => { if (await preguntar('Se cerrará tu sesión en todos los teléfonos y navegadores, incluido este.', 'Cerrar en todos')) { borrarCopias(); await S.salir(true); location.reload(); } });
   $('#resjson') && ($('#resjson').onclick = () => descargar(`bij-respaldo-${hoy()}.json`, JSON.stringify(D, null, 2), 'application/json'));
   $('#rescsv') && ($('#rescsv').onclick = () => {
-    const cols = ['nombre', 'telefono', 'direccion', 'acceso', 'mascotas', 'precio', 'idioma', 'canal', 'dificultad', 'tamano', 'pisos', 'activo', 'notas'];
+    const cols = ['nombre', 'telefono', 'direccion', 'acceso', 'mascotas', 'precio', 'idioma', 'canal', 'dificultad', 'pisos', 'activo', 'notas'];
     const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     descargar(`bij-clientes-${hoy()}.csv`, '\ufeff' + [cols.join(','), ...D.clientes.map((c) => cols.map((k) => q(c[k])).join(','))].join('\n'), 'text/csv');
   });

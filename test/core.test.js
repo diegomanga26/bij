@@ -152,3 +152,33 @@ test('hoy en Montreal', () => {
   assert.equal(C.hoyMontreal(new Date('2026-12-15T03:30:00Z')), '2026-12-14'); // 22:30 en Montreal
   assert.equal(C.hoyMontreal(new Date('2026-07-01T03:30:00Z')), '2026-06-30'); // horario de verano
 });
+
+test('cambiar de martes semanal a miércoles cada 2: no quedan dos casas la misma semana', () => {
+  const viejo = hor('h1', 'c1', '2026-12-15'); // martes, cada semana
+  const nuevo = hor('h2', 'c1', '2026-12-16', 2); // miércoles de la MISMA semana, cada 2
+  const { cerrado, nuevo: n, corrido } = C.planCambioHorario(viejo, nuevo, []);
+  assert.equal(corrido, false);
+  const d = datos({ clientes: [cli('c1')], horarios: [cerrado, n] });
+  const semana = C.citasEnRango(d, '2026-12-14', '2026-12-20');
+  assert.deepEqual(semana.map((c) => c.fecha), ['2026-12-16'], 'solo el miércoles nuevo');
+  assert.ok(cerrado.hasta >= C.sumarDias(viejo.desde, -1), 'respeta la regla hasta >= desde - 1');
+});
+
+test('si la casa ya se hizo esa semana, el horario nuevo empieza la siguiente', () => {
+  const viejo = hor('h1', 'c1', '2026-12-08'); // martes cada semana desde el 8
+  const estados = [{ horarioId: 'h1', fechaOriginal: '2026-12-15', estado: 'hecha', hechaEn: 'x' }];
+  const { cerrado, nuevo, corrido } = C.planCambioHorario(viejo, hor('h2', 'c1', '2026-12-17', 2), estados);
+  assert.equal(corrido, true);
+  assert.equal(nuevo.desde, '2026-12-24');
+  const d = datos({ clientes: [cli('c1')], horarios: [cerrado, nuevo], estados });
+  const fechas = C.citasEnRango(d, '2026-12-14', '2027-01-10').map((c) => c.fecha);
+  assert.deepEqual(fechas, ['2026-12-15', '2026-12-24', '2027-01-07'], 'se conserva la hecha y sigue cada 2 semanas');
+});
+
+test('detecta otra casa del mismo cliente en la misma semana', () => {
+  const d = datos({ clientes: [cli('c1')], horarios: [hor('h1', 'c1', '2026-12-15')] });
+  const citas = C.citasEnRango(d, '2026-12-14', '2026-12-20');
+  assert.equal(C.citasMismaSemana(citas, 'c1', '2026-12-18').length, 1);
+  assert.equal(C.citasMismaSemana(citas, 'c1', '2026-12-22').length, 0);
+  assert.equal(C.citasMismaSemana(citas, 'c1', '2026-12-18', (c) => c.horarioId === 'h1').length, 0);
+});
